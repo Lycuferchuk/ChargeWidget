@@ -24,6 +24,8 @@ static class Hid
     static extern SafeFileHandle CreateFileW(string path, uint access, int share, IntPtr security, int disposition, uint flags, IntPtr template);
 
     public static SafeFileHandle Open(string path) => CreateFileW(path, 0xC0000000, 3, 0, 3, 0x40000000, 0);
+    /// Without access rights: enough for feature reports, and the only way into collections Windows keeps to itself.
+    public static SafeFileHandle OpenShared(string path) => CreateFileW(path, 0, 3, 0, 3, 0, 0);
     public static bool SetFeature(SafeFileHandle h, byte[] b) => HidD_SetFeature(h, b, b.Length);
     public static bool GetFeature(SafeFileHandle h, byte[] b) => HidD_GetFeature(h, b, b.Length);
 
@@ -38,7 +40,7 @@ static class Hid
         foreach (var path in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
             if (!vendors.Any(v => path.Contains(v, StringComparison.OrdinalIgnoreCase))) continue;
-            using var h = CreateFileW(path, 0, 3, 0, 3, 0, 0); // no access rights: metadata only
+            using var h = OpenShared(path);
             var attr = new Attributes { Size = Marshal.SizeOf<Attributes>() };
             if (h.IsInvalid || !HidD_GetAttributes(h, ref attr) || !HidD_GetPreparsedData(h, out var data)) continue;
             var caps = new ushort[32];
@@ -50,4 +52,47 @@ static class Hid
         }
         return list;
     }
+}
+
+/// Request and reply over the input and output reports of one HID collection.
+sealed class HidChannel : IDisposable
+{
+    readonly FileStream _stream;
+    HidChannel(SafeFileHandle handle) => _stream = new FileStream(handle, FileAccess.ReadWrite, 0, true);
+
+    public static HidChannel? Open(string path)
+    {
+        var handle = Hid.Open(path);
+        if (!handle.IsInvalid) return new(handle);
+        handle.Dispose();
+        return null;
+    }
+
+    public ValueTask WriteAsync(byte[] report) => _stream.WriteAsync(report);
+
+    /// Reads reports until one is accepted; null after the timeout, which is how a sleeping device looks.
+    public async Task<byte[]?> ReadAsync(Func<byte[], bool> accept, int timeout)
+    {
+        using var limit = new CancellationTokenSource(timeout);
+        var buffer = new byte[64];
+        try
+        {
+            while (true)
+            {
+                int n = await _stream.ReadAsync(buffer, limit.Token);
+                var report = buffer[..n];
+                Log.Write("HID " + Convert.ToHexString(report));
+                if (accept(report)) return report;
+            }
+        }
+        catch (OperationCanceledException) { return null; }
+    }
+
+    public async Task<byte[]?> AskAsync(byte[] report, Func<byte[], bool> accept, int timeout)
+    {
+        await WriteAsync(report);
+        return await ReadAsync(accept, timeout);
+    }
+
+    public void Dispose() => _stream.Dispose();
 }

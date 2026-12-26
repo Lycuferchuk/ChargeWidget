@@ -13,13 +13,19 @@ The interface is in Ukrainian.
 
 ## Supported devices
 
-| Device | Where the level comes from |
-| --- | --- |
-| Bluetooth | The standard Battery Service, or the level Windows keeps for the device |
-| MCHOSE mice on a 2.4 GHz receiver (VID `3837`) | Feature report `0x11`, command `0x06` |
-| Keyboards on a Compx receiver (`3554:FA09`) | Report `0x13`, command `0x4A` |
+| Device | Where the level comes from | Tested |
+| --- | --- | --- |
+| Bluetooth | The standard Battery Service, or the level Windows keeps for the device | No |
+| MCHOSE mice, 2.4 GHz (VID `3837`) | Feature report `0x11`, command `0x06` | A7 V2 Ultra+ |
+| Keyboards on the Compx receiver `3554:FA09` (AULA, MCHOSE and others) | Report `0x13`, command `0x4A` | One keyboard |
+| Mice on Compx receivers (VID `3554`, `373B`, `3710`, `3770`, `33E4`, `3662`) | Report `0x08`, command `0x04` | No |
+| Logitech on Unifying, Bolt and Lightspeed receivers or a cable | HID++ 2.0 features `0x1004`, `0x1000` and `0x1001` | No |
+| Razer mice (VID `1532`) | Command class `0x07`, commands `0x80` and `0x84` | No |
+| Wireless gamepads | The battery report from Windows | No |
 
-Tested with an MCHOSE A7 V2 Ultra+ mouse and a keyboard on the `3554:FA09` receiver. A keyboard on a cable does not report its real level, so the widget shows the last known one.
+"No" means the reader follows a description of the protocol but has not been tried on a real device. If yours shows a wrong level or does not appear, open an issue and attach the output of `--dump`.
+
+Only battery and device information is requested; no device settings are changed. A keyboard on a cable does not report its real level, so the widget shows the last known one. For Logitech devices that report only a voltage, the percentage is an estimate.
 
 ## Build
 
@@ -38,4 +44,4 @@ The result is `out\TrayCharge.exe`. Running it requires the .NET 10 Desktop Runt
 
 ## Credits
 
-These projects helped me understand the receiver protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor) and [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor).
+These projects helped me understand the device protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), [OpenRazer](https://github.com/openrazer/openrazer) and the Linux [hid-logitech-hidpp](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c) driver.
