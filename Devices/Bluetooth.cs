@@ -12,7 +12,7 @@ static class Bluetooth
     const string BatteryProperty = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
     const string InstanceProperty = "System.Devices.DeviceInstanceId";
 
-    sealed class BtEntry { public string Name = ""; public DeviceKind Kind = DeviceKind.Other; public bool Connected; public List<int> Levels = []; }
+    sealed class BtEntry { public string Name = ""; public DeviceKind Kind = DeviceKind.Other; public bool Connected; public List<int> Levels = []; public EarbudLevels? Earbuds; }
 
     public static async Task<List<Reading>> ReadAsync()
     {
@@ -44,7 +44,11 @@ static class Bluetooth
                 var e = Entry(dev.BluetoothAddress, info.Name);
                 e.Connected |= dev.ConnectionStatus == BluetoothConnectionStatus.Connected;
                 if (e.Kind == DeviceKind.Other) e.Kind = FromClass(dev.ClassOfDevice);
-                if (e.Connected && e.Levels.Count == 0) e.Levels = await GalaxyBuds.ReadAsync(dev);
+                if (e.Connected && e.Levels.Count == 0 && await GalaxyBuds.ReadAsync(dev) is { } buds)
+                {
+                    e.Earbuds = buds;
+                    e.Levels = new[] { buds.Left, buds.Right }.OfType<int>().ToList();
+                }
                 return null;
             });
 
@@ -62,7 +66,7 @@ static class Bluetooth
         return found.Where(p => p.Value.Connected).Select(p => new Reading("bt-" + p.Key, p.Value.Name, p.Value.Kind,
             p.Value.Levels.Count > 0 ? p.Value.Levels.Min() : null, false,
             p.Value.Levels.Count == 0 ? Text("Does not report its battery", "Не повідомляє заряд")
-            : p.Value.Levels.Count > 1 ? string.Join(" / ", p.Value.Levels.Select(l => l + "%")) : null)).ToList();
+            : p.Value.Levels.Count > 1 ? string.Join(" / ", p.Value.Levels.Select(l => l + "%")) : null, p.Value.Earbuds)).ToList();
     }
 
     static async Task<List<int>> ReadGattAsync(BluetoothLEDevice dev)

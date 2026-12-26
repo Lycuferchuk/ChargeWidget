@@ -5,6 +5,7 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 ## Features
 
 - A strip on the taskbar with an icon and a percentage for each connected device. Drag it along the taskbar to move it.
+- Galaxy Buds: the level of each earbud and of the case, in the **Devices** menu.
 - Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
 - A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
 - Dark and light themes.

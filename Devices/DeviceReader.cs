@@ -5,7 +5,10 @@ namespace ChargeWidget;
 enum DeviceKind { Mouse, Keyboard, Headphones, Gamepad, Other }
 
 /// Level == null: the device is known but did not report a charge (asleep, off or unsupported).
-record Reading(string Key, string Name, DeviceKind Kind, int? Level, bool Charging, string? Note = null);
+record Reading(string Key, string Name, DeviceKind Kind, int? Level, bool Charging, string? Note = null, EarbudLevels? Earbuds = null);
+
+/// Levels of the parts of a pair of earbuds; null = unknown at the moment.
+record EarbudLevels(int? Left, int? Right, int? Case);
 
 static class DeviceReader
 {

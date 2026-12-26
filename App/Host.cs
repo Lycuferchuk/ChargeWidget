@@ -93,15 +93,27 @@ sealed class Host : Form
         var now = DateTime.Now;
         bool save = false;
         foreach (var gone in _shown.Keys.Except(readings.Select(r => r.Key)).ToList()) _shown.Remove(gone);
-        foreach (var r in readings)
+        // The disk is touched only when the level changed or the saved time got old.
+        void Keep(string key, int level)
         {
+            if (_settings.Last.TryGetValue(key, out var old) && old.Level == level && now - old.Time < TimeSpan.FromMinutes(30)) return;
+            _settings.Last[key] = new(level, now);
+            save = true;
+        }
+        foreach (var reading in readings)
+        {
+            var r = reading;
+            if (r.Earbuds is { } buds)
+            {
+                // The case is out of reach most of the time, so its last level stays.
+                var caseKey = r.Key + "-case";
+                if (buds.Case is { } charge) Keep(caseKey, charge);
+                else r = r with { Earbuds = buds with { Case = _settings.Last.GetValueOrDefault(caseKey)?.Level } };
+            }
             if (r.Level is { } level)
             {
                 _shown[r.Key] = new(r, now, false);
-                // The disk is touched only when the level changed or the saved time got old.
-                if (_settings.Last.TryGetValue(r.Key, out var old) && old.Level == level && now - old.Time < TimeSpan.FromMinutes(30)) continue;
-                _settings.Last[r.Key] = new(level, now);
-                save = true;
+                Keep(r.Key, level);
                 continue;
             }
             // No level: asleep, on a cable, or a failed read. The device keeps its last one if it ever had any,
@@ -170,6 +182,14 @@ sealed class Host : Form
         return text;
     }
 
+    /// Levels of the earbuds and their case, as far as they are known.
+    static string Parts(EarbudLevels? buds)
+    {
+        if (buds == null) return "";
+        var parts = new[] { (Text("L", "Л"), buds.Left), (Text("R", "П"), buds.Right), (Text("Case", "Кейс"), buds.Case) };
+        return string.Concat(parts.Where(p => p.Item2 != null).Select(p => $"  ·  {p.Item1} {p.Item2}%"));
+    }
+
     void WarnLow()
     {
         foreach (var (key, s) in _shown)
@@ -228,7 +248,7 @@ sealed class Host : Form
         menu.Add(Text("Refresh now", "Оновити зараз"), "\uE72C", RefreshDevices);
         menu.AddSeparator();
         menu.AddSubmenu(Text("Devices", "Пристрої"), "\uE772", _shown.OrderBy(p => p.Value.Reading.Kind).Select(p => new Choice(
-            p.Value.Reading.Name, TrayArt.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
+            p.Value.Reading.Name + Parts(p.Value.Reading.Earbuds), TrayArt.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
             Change(() => { if (!_settings.Hidden.Remove(p.Key)) _settings.Hidden.Add(p.Key); }))));
         menu.AddSubmenu(Text("Refresh interval", "Частота оновлення"), "\uE916", new[] { 1, 5, 15, 30 }.Select(n => new Choice(
             n == 1 ? Text("Every minute", "Щохвилини") : Text($"Every {n} min", $"Кожні {n} хв"), "\uE823", _settings.PollMinutes == n,

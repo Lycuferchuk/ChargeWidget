@@ -12,11 +12,11 @@ static class GalaxyBuds
     static readonly Guid Channel = new("2e73a4ad-332d-41fc-90e2-16bef06523f2");
     const byte Start = 0xFD, End = 0xDD, Status = 0x61;
 
-    /// Levels of the left and the right earbud; empty when these are not Galaxy Buds or they did not answer.
-    public static async Task<List<int>> ReadAsync(BluetoothDevice device)
+    /// Null when these are not Galaxy Buds or they did not answer.
+    public static async Task<EarbudLevels?> ReadAsync(BluetoothDevice device)
     {
         var found = await device.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(Channel), BluetoothCacheMode.Cached);
-        if (found.Services.Count == 0) return [];
+        if (found.Services.Count == 0) return null;
         using var service = found.Services[0];
         using var socket = new StreamSocket();
         await socket.ConnectAsync(service.ConnectionHostName, service.ConnectionServiceName,
@@ -24,7 +24,7 @@ static class GalaxyBuds
         return await WaitForStatusAsync(socket.InputStream.AsStreamForRead(0)).WaitAsync(TimeSpan.FromSeconds(3));
     }
 
-    static async Task<List<int>> WaitForStatusAsync(Stream input)
+    static async Task<EarbudLevels?> WaitForStatusAsync(Stream input)
     {
         var received = new List<byte>();
         var buffer = new byte[1024];
@@ -36,23 +36,26 @@ static class GalaxyBuds
             Log.Write("BUDS " + Convert.ToHexString(buffer, 0, n));
             if (Parse([.. received]) is { } levels) return levels;
         }
-        return [];
+        return null;
     }
 
     /// Finds a complete status message anywhere in the data; null when there is none yet.
-    internal static List<int>? Parse(byte[] data)
+    internal static EarbudLevels? Parse(byte[] data)
     {
         for (int i = 0; i + 4 < data.Length; i++)
         {
             if (data[i] != Start || data[i + 3] != Status) continue;
             int size = (data[i + 1] | data[i + 2] << 8) & 0x3FF, end = i + 3 + size; // size covers id, payload and CRC
-            if (size < 7 || end >= data.Length || data[end] != End) continue;
+            if (size < 11 || end >= data.Length || data[end] != End) continue;
             if (Crc(data.AsSpan(i + 3, size - 2)) != (data[end - 2] | data[end - 1] << 8)) continue;
-            // Payload: revision, earbud type, left, right. 0 = that earbud is absent.
-            return new[] { data[i + 6], data[i + 7] }.Where(l => l is > 0 and <= 100).Select(l => (int)l).ToList();
+            // Payload: revision, earbud type, left, right, 3 other bytes, case. 0 = absent; the case is known
+            // only through an earbud that lies in it.
+            return new(Level(data[i + 6]), Level(data[i + 7]), Level(data[i + 11]));
         }
         return null;
     }
+
+    static int? Level(byte value) => value is > 0 and <= 100 ? value : null;
 
     /// CRC-16/XMODEM.
     static int Crc(ReadOnlySpan<byte> data)
