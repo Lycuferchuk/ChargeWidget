@@ -1,4 +1,4 @@
-namespace TrayCharge;
+namespace ChargeWidget;
 
 static class Log
 {
@@ -19,7 +19,7 @@ static class Program
             return;
         }
         if (args is ["--preview", var png]) { ApplicationConfiguration.Initialize(); Preview.Render(png); return; }
-        using var mutex = new Mutex(true, "TrayCharge.SingleInstance", out bool first);
+        using var mutex = new Mutex(true, "ChargeWidget.SingleInstance", out bool first);
         if (!first) return;
         ApplicationConfiguration.Initialize();
         using var host = new Host();

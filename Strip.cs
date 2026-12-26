@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Wide widget that lives inside the taskbar window, to the left of the tray. Draggable along the taskbar.
 sealed class Strip : NativeWindow, IDisposable
@@ -46,7 +46,7 @@ sealed class Strip : NativeWindow, IDisposable
         {
             CreateHandle(new CreateParams
             {
-                Caption = "TrayCharge strip",
+                Caption = "ChargeWidget strip",
                 Parent = _taskbar,
                 Style = unchecked((int)0x54000000),  // child | visible | clipsiblings
                 ExStyle = 0x08080000                 // layered | noactivate

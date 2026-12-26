@@ -1,7 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Draws the contents of the taskbar strip: an icon with a percentage for every device.
 static class StripArt

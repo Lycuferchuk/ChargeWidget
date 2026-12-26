@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using static ChargeWidget.Language;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Hidden top-level window (broadcasts do not reach message-only ones) that owns the icons.
 sealed class Host : Form
@@ -32,6 +33,7 @@ sealed class Host : Form
         ShowInTaskbar = false;
         _ = Handle;
         Animation.Enabled = _settings.Animate;
+        Use(_settings.Language);
         _poll.Interval = Math.Clamp(_settings.PollMinutes, 1, 60) * 60_000;
         _poll.Tick += (_, _) => RefreshDevices();
         _soon.Tick += (_, _) => { _soon.Stop(); RefreshDevices(); };
@@ -141,7 +143,7 @@ sealed class Host : Form
         // Two rows are all that stays readable in one icon, so further devices go to a second one.
         var groups = OnTaskbar().Chunk(2).ToList();
         // Always keep one icon, otherwise there would be no way to reach the menu.
-        if (groups.Count == 0) groups.Add([new(new("none", "Заряд пристроїв", DeviceKind.Other, null, false), DateTime.Now, true)]);
+        if (groups.Count == 0) groups.Add([new(new("none", Text("Device battery", "Заряд пристроїв"), DeviceKind.Other, null, false), DateTime.Now, true)]);
 
         while (_icons.Count > groups.Count) { _icons[^1].Dispose(); _icons.RemoveAt(_icons.Count - 1); }
         while (_icons.Count < groups.Count) _icons.Add(new TrayIcon(Handle, StableId("tray" + _icons.Count)));
@@ -158,10 +160,10 @@ sealed class Host : Form
     static string Describe(Shown s)
     {
         var r = s.Reading;
-        if (r.Level == null) return r.Note ?? "Спить або вимкнено";
+        if (r.Level == null) return r.Note ?? Text("Asleep or off", "Спить або вимкнено");
         var text = r.Level + "%";
-        if (r.Charging) text += ", заряджається";
-        if (s.Stale) text += $" (спить, дані за {When(s.Time)})";
+        if (r.Charging) text += Text(", charging", ", заряджається");
+        if (s.Stale) text += Text($" (asleep, as of {When(s.Time)})", $" (спить, дані за {When(s.Time)})");
         return text;
     }
 
@@ -172,7 +174,7 @@ sealed class Host : Form
             if (s.Stale || s.Reading.Level is not { } level) continue;
             if (level > _settings.LowLevel + 5 || s.Reading.Charging) _warned.Remove(key);
             else if (level <= _settings.LowLevel && !_settings.Hidden.Contains(key) && _warned.Add(key))
-                Notify("Низький заряд", $"{s.Reading.Name}: {level}%");
+                Notify(Text("Low battery", "Низький заряд"), $"{s.Reading.Name}: {level}%");
         }
     }
 
@@ -220,28 +222,32 @@ sealed class Host : Form
         _menu?.Dispose();
         var menu = _menu = new FluentMenu();
 
-        menu.Add("Оновити зараз", "\uE72C", RefreshDevices);
+        menu.Add(Text("Refresh now", "Оновити зараз"), "\uE72C", RefreshDevices);
         menu.AddSeparator();
-        menu.AddSubmenu("Пристрої", "\uE772", _shown.OrderBy(p => p.Value.Reading.Kind).Select(p => new Choice(
+        menu.AddSubmenu(Text("Devices", "Пристрої"), "\uE772", _shown.OrderBy(p => p.Value.Reading.Kind).Select(p => new Choice(
             p.Value.Reading.Name, Art.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
             Change(() => { if (!_settings.Hidden.Remove(p.Key)) _settings.Hidden.Add(p.Key); }))));
-        menu.AddSubmenu("Частота оновлення", "\uE916", new[] { 1, 5, 15, 30 }.Select(n => new Choice(
-            n == 1 ? "Щохвилини" : $"Кожні {n} хв", "\uE823", _settings.PollMinutes == n,
+        menu.AddSubmenu(Text("Refresh interval", "Частота оновлення"), "\uE916", new[] { 1, 5, 15, 30 }.Select(n => new Choice(
+            n == 1 ? Text("Every minute", "Щохвилини") : Text($"Every {n} min", $"Кожні {n} хв"), "\uE823", _settings.PollMinutes == n,
             Change(() => { _settings.PollMinutes = n; _poll.Interval = n * 60_000; }))));
-        menu.AddSubmenu("Низький заряд", "\uEA8F", new[] { 0, 10, 20, 30 }.Select(n => new Choice(
-            n == 0 ? "Не сповіщати" : $"Сповіщати на {n}%", n == 0 ? "\uE7ED" : ((char)(0xE850 + n / 10)).ToString(), _settings.LowLevel == n,
+        menu.AddSubmenu(Text("Low battery", "Низький заряд"), "\uEA8F", new[] { 0, 10, 20, 30 }.Select(n => new Choice(
+            n == 0 ? Text("Don't notify", "Не сповіщати") : Text($"Notify at {n}%", $"Сповіщати на {n}%"), n == 0 ? "\uE7ED" : ((char)(0xE850 + n / 10)).ToString(), _settings.LowLevel == n,
             Change(() => { _settings.LowLevel = n; _warned.Clear(); }))));
-        menu.AddSubmenu("Вигляд", "\uE790", [
-            new("Смужка на панелі завдань", "\uE90E", !_settings.Compact, Change(() => _settings.Compact = false)),
-            new("Значок у треї", "\uE71D", _settings.Compact, Change(() => _settings.Compact = true)),
-            new("Анімація меню", "\uE768", _settings.Animate, Change(() => Animation.Enabled = _settings.Animate = !_settings.Animate))]);
+        menu.AddSubmenu(Text("Appearance", "Вигляд"), "\uE790", [
+            new(Text("Taskbar strip", "Смужка на панелі завдань"), "\uE90E", !_settings.Compact, Change(() => _settings.Compact = false)),
+            new(Text("Tray icon", "Значок у треї"), "\uE71D", _settings.Compact, Change(() => _settings.Compact = true)),
+            new(Text("Menu animation", "Анімація меню"), "\uE768", _settings.Animate, Change(() => Animation.Enabled = _settings.Animate = !_settings.Animate))]);
+        menu.AddSubmenu(Text("Language", "Мова"), "\uE774", new (string? Code, string Name)[]
+            { (null, Text("System", "Системна")), ("en", "English"), ("uk", "Українська") }.Select(l => new Choice(
+            l.Name, "\uE8C1", _settings.Language == l.Code,
+            Change(() => { Use(_settings.Language = l.Code); RefreshDevices(); })))); // device names are translated too
         menu.AddSeparator();
         bool autostart;
-        using (var run = Registry.CurrentUser.OpenSubKey(RunKey)) autostart = run?.GetValue("TrayCharge") != null;
-        menu.Add("Запускати з Windows", "\uE770", () => SetAutostart(!autostart), autostart);
-        menu.Add("Параметри Bluetooth", "\uE702", () => Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true })?.Dispose());
+        using (var run = Registry.CurrentUser.OpenSubKey(RunKey)) autostart = run?.GetValue("ChargeWidget") != null;
+        menu.Add(Text("Start with Windows", "Запускати з Windows"), "\uE770", () => SetAutostart(!autostart), autostart);
+        menu.Add(Text("Bluetooth settings", "Параметри Bluetooth"), "\uE702", () => Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true })?.Dispose());
         menu.AddSeparator();
-        menu.Add("Вийти", "\uE7E8", Application.Exit);
+        menu.Add(Text("Exit", "Вийти"), "\uE7E8", Application.Exit);
 
         menu.ShowAt(at);
     }
@@ -251,8 +257,8 @@ sealed class Host : Form
     static void SetAutostart(bool on)
     {
         using var run = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) run.SetValue("TrayCharge", $"\"{Environment.ProcessPath}\"");
-        else run.DeleteValue("TrayCharge", false);
+        if (on) run.SetValue("ChargeWidget", $"\"{Environment.ProcessPath}\"");
+        else run.DeleteValue("ChargeWidget", false);
     }
 
     protected override void WndProc(ref Message m)

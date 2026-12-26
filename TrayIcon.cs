@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Shell_NotifyIcon with a caller-chosen id: Windows remembers the position the user
 /// dragged an icon to by exe path + id, and WinForms' NotifyIcon does not keep ids stable.

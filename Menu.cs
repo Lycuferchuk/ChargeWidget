@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 record Choice(string Text, string Glyph, bool Checked, Action Click);
 

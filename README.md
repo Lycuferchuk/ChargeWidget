@@ -1,39 +1,47 @@
-# TrayCharge
+# ChargeWidget
 
-Віджет для панелі завдань Windows 11, який показує заряд миші, клавіатури, навушників та інших бездротових пристроїв.
+A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard, headphones and other wireless devices.
 
-## Можливості
+## Features
 
-- Смужка на панелі завдань: іконка й відсоток для кожного під'єднаного пристрою. Її можна перетягувати вздовж панелі.
-- Позначки в самій іконці: блискавка під час зарядки, «Zz», коли пристрій спить (тоді показано останній відомий заряд).
-- Меню в стилі WinUI 3 на лівий або правий клік: вибір пристроїв, частота оновлення, сповіщення про низький заряд, запуск з Windows.
-- Темна й світла теми.
+- A strip on the taskbar with an icon and a percentage for each connected device. Drag it along the taskbar to move it.
+- Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
+- A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
+- Dark and light themes.
 
-## Які пристрої підтримуються
+The interface is in English and Ukrainian. It follows the language of Windows until you choose one in the menu.
 
-| Пристрій | Звідки береться заряд |
-| --- | --- |
-| Bluetooth | стандартна служба Battery Service або рівень, який зберігає сама Windows |
-| Миші MCHOSE, приймач 2.4 ГГц (VID `3837`) | feature report `0x11`, команда `0x06` |
-| Клавіатури на приймачі Compx (`3554:FA09`) | report `0x13`, команда `0x4A` |
+## Supported devices
 
-Перевірено на миші MCHOSE A7 V2 Ultra+ і клавіатурі з приймачем `3554:FA09`. Під'єднана кабелем клавіатура не повідомляє справжнього рівня, тому віджет показує останній відомий.
+| Device | Where the level comes from | Tested |
+| --- | --- | --- |
+| Bluetooth | The standard Battery Service, or the level Windows keeps for the device | No |
+| MCHOSE mice, 2.4 GHz (VID `3837`) | Feature report `0x11`, command `0x06` | A7 V2 Ultra+ |
+| Keyboards on the Compx receiver `3554:FA09` (AULA, MCHOSE and others) | Report `0x13`, command `0x4A` | One keyboard |
+| Mice on Compx receivers (VID `3554`, `373B`, `3710`, `3770`, `33E4`, `3662`) | Report `0x08`, command `0x04` | No |
+| Logitech on Unifying, Bolt and Lightspeed receivers or a cable | HID++ 2.0 features `0x1004`, `0x1000` and `0x1001` | No |
+| Razer mice (VID `1532`) | Command class `0x07`, commands `0x80` and `0x84` | No |
+| Wireless gamepads | The battery report from Windows | No |
 
-## Збірка
+"No" means the reader follows a description of the protocol but has not been tried on a real device. If yours shows a wrong level or does not appear, open an issue and attach the output of `--dump`.
 
-Потрібні Windows 11 і .NET 10 SDK.
+Only battery and device information is requested; no device settings are changed. A keyboard on a cable does not report its real level, so the widget shows the last known one. For Logitech devices that report only a voltage, the percentage is an estimate.
+
+## Build
+
+You need Windows 11 and the .NET 10 SDK.
 
 ```powershell
 dotnet publish -c Release -o out
 ```
 
-Готова програма: `out\TrayCharge.exe`. Для запуску потрібен .NET 10 Desktop Runtime. Налаштування зберігаються у `settings.json` поруч із програмою.
+The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
 
-## Діагностика
+## Diagnostics
 
-- `TrayCharge.exe --dump файл.txt` записує сирі відповіді пристроїв.
-- `TrayCharge.exe --preview файл.png` малює віджет із тестовими даними.
+- `ChargeWidget.exe --dump file.txt` writes the raw device replies.
+- `ChargeWidget.exe --preview file.png` renders the widget with sample data.
 
-## Подяки
+## Credits
 
-Протоколи приймачів допомогли зрозуміти проєкти [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor) і [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor).
+These projects helped me understand the device protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), [OpenRazer](https://github.com/openrazer/openrazer) and the Linux [hid-logitech-hidpp](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c) driver.

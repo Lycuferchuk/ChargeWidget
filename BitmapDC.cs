@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// A bitmap with an alpha channel selected into a memory device context, for the GDI calls that need one.
 sealed class BitmapDC : IDisposable
