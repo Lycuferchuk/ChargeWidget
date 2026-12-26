@@ -1,6 +1,6 @@
 using System.Drawing.Drawing2D;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 static class Preview
 {

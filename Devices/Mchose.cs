@@ -1,4 +1,4 @@
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// MCHOSE mice (VID 3837), vendor collection FF01, 65-byte feature report.
 /// Status query: report 0x11, command 0x06; everything after the report id is inverted.

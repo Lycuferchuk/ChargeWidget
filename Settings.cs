@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 class Settings
 {
@@ -10,6 +10,7 @@ class Settings
     public bool Compact { get; set; } // false = wide strip, true = small icon among the tray icons
     public int StripOffset { get; set; }
     public Dictionary<string, SavedLevel> Last { get; set; } = []; // so a sleeping device keeps its level after a restart
+    public string? Language { get; set; } // "uk", "en", null = as in Windows
     public bool Animate { get; set; } = true;
     public HashSet<string> Hidden { get; set; } = [];
     public HashSet<int> Promoted { get; set; } = [];

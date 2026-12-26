@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 enum DeviceKind { Mouse, Keyboard, Headphones, Gamepad, Other }
 

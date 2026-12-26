@@ -1,4 +1,6 @@
-namespace TrayCharge;
+using static ChargeWidget.Language;
+
+namespace ChargeWidget;
 
 /// 2.4 GHz receivers built on Compx chips, sold under many brands. Vendor collection FF02:0002.
 static class Compx
@@ -29,8 +31,8 @@ static class Compx
             }
             bool charging = status?.Charging ?? false;
             // On a cable the firmware answers with a placeholder level, so it is not shown.
-            result.Add(new("compx-fa09", "Клавіатура 2.4 ГГц", DeviceKind.Keyboard,
-                charging ? null : status?.Level, charging, charging ? "Живиться від кабелю" : null));
+            result.Add(new("compx-fa09", Text("2.4 GHz keyboard", "Клавіатура 2.4 ГГц"), DeviceKind.Keyboard,
+                charging ? null : status?.Level, charging, charging ? Text("Powered by cable", "Живиться від кабелю") : null));
         }
         return result;
     }
@@ -55,7 +57,7 @@ static class Compx
             Reading? reading = null;
             using (var channel = HidChannel.Open(dev.Path))
                 if (channel != null && await channel.AskAsync(MouseQuery(), IsMouseReply, 1000) is { } reply)
-                    reading = new(key, dev.Product.Length > 0 ? dev.Product : "Миша 2.4 ГГц", DeviceKind.Mouse, reply[6], reply[7] == 1);
+                    reading = new(key, dev.Product.Length > 0 ? dev.Product : Text("2.4 GHz mouse", "Миша 2.4 ГГц"), DeviceKind.Mouse, reply[6], reply[7] == 1);
             if (DeviceReader.OnceAnswered(key, reading) is { } shown) result.Add(shown);
         }
         return result;

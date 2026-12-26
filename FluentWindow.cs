@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 static class Animation
 {

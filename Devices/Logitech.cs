@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Logitech devices that speak HID++ 2.0, on a Unifying, Bolt or Lightspeed receiver or on a cable.
 /// Long report: 0x11, device index, feature index, function (high nibble) and caller id (low nibble), 16 parameters.

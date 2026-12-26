@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 record HidDevice(string Path, ushort Vid, ushort Pid, ushort UsagePage, ushort Usage, int OutputLength, int FeatureLength, string Product);
 

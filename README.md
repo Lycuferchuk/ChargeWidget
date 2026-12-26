@@ -1,4 +1,4 @@
-# TrayCharge
+# ChargeWidget
 
 A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard, headphones and other wireless devices.
 
@@ -9,7 +9,7 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 - A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
 - Dark and light themes.
 
-The interface is in Ukrainian.
+The interface is in English and Ukrainian. It follows the language of Windows until you choose one in the menu.
 
 ## Supported devices
 
@@ -35,12 +35,12 @@ You need Windows 11 and the .NET 10 SDK.
 dotnet publish -c Release -o out
 ```
 
-The result is `out\TrayCharge.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
+The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
 
 ## Diagnostics
 
-- `TrayCharge.exe --dump file.txt` writes the raw device replies.
-- `TrayCharge.exe --preview file.png` renders the widget with sample data.
+- `ChargeWidget.exe --dump file.txt` writes the raw device replies.
+- `ChargeWidget.exe --preview file.png` renders the widget with sample data.
 
 ## Credits
 

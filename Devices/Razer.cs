@@ -1,6 +1,6 @@
 using Microsoft.Win32.SafeHandles;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Razer mice (VID 1532): a 90-byte message in feature report 0, so every offset below is one higher.
 /// Message: status, transaction id, 2 bytes packets left, protocol, data size, class, command, 80 arguments, checksum, 0.

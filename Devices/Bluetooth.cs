@@ -2,8 +2,9 @@ using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
 using Windows.Storage.Streams;
+using static ChargeWidget.Language;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Bluetooth devices: the standard Battery Service, then the level Windows itself keeps for the device.
 static class Bluetooth
@@ -56,7 +57,7 @@ static class Bluetooth
 
         return found.Where(p => p.Value.Connected).Select(p => new Reading("bt-" + p.Key, p.Value.Name, p.Value.Kind,
             p.Value.Levels.Count > 0 ? p.Value.Levels.Min() : null, false,
-            p.Value.Levels.Count == 0 ? "Не повідомляє заряд"
+            p.Value.Levels.Count == 0 ? Text("Does not report its battery", "Не повідомляє заряд")
             : p.Value.Levels.Count > 1 ? string.Join(" / ", p.Value.Levels.Select(l => l + "%")) : null)).ToList();
     }
 

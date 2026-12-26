@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using Microsoft.Win32;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// WinUI 3 theme resources used by the widget (names follow the WinUI ones).
 sealed class Theme(bool light)

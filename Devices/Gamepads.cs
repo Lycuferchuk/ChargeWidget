@@ -1,7 +1,7 @@
 using Windows.Gaming.Input;
 using Windows.System.Power;
 
-namespace TrayCharge;
+namespace ChargeWidget;
 
 /// Wireless gamepads, through the battery report that Windows keeps for them.
 static class Gamepads
