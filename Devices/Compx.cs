@@ -18,23 +18,26 @@ static class Compx
         var result = new List<Reading>();
         foreach (var dev in hid.Where(d => d is { Vid: 0x3554, Pid: 0xFA09 } && IsVendorCollection(d, 20)))
         {
-            (int Level, bool Charging)? status = null;
-            using var channel = HidChannel.Open(dev.Path);
-            for (int attempt = 0; attempt < 3 && channel != null; attempt++)
-            {
-                var query = new byte[20];
-                query[0] = 0x13; query[1] = KeyboardBattery; query[2] = (byte)(attempt & 1); // firmwares differ in which they accept
-                query[19] = Sum(query);
-                if (await channel.AskAsync(query, IsKeyboardReply, 1300) is not { } reply) continue;
-                status = ParseKeyboard(reply);
-                break;
-            }
+            var status = await DeviceReader.TryAsync("Compx keyboard", () => AskKeyboardAsync(dev));
             bool charging = status?.Charging ?? false;
             // On a cable the firmware answers with a placeholder level, so it is not shown.
-            result.Add(new("compx-fa09", Text("2.4 GHz keyboard", "Клавіатура 2.4 ГГц"), DeviceKind.Keyboard,
+            result.Add(new("compx-fa09" + dev.Copy, Text("2.4 GHz keyboard", "Клавіатура 2.4 ГГц"), DeviceKind.Keyboard,
                 charging ? null : status?.Level, charging, charging ? Text("Powered by cable", "Живиться від кабелю") : null));
         }
         return result;
+    }
+
+    static async Task<(int Level, bool Charging)?> AskKeyboardAsync(HidDevice dev)
+    {
+        using var channel = HidChannel.Open(dev.Path);
+        for (int attempt = 0; attempt < 3 && channel != null; attempt++)
+        {
+            var query = new byte[20];
+            query[0] = 0x13; query[1] = KeyboardBattery; query[2] = (byte)(attempt & 1); // firmwares differ in which they accept
+            query[19] = Sum(query);
+            if (await channel.AskAsync(query, IsKeyboardReply, 1300) is { } reply) return ParseKeyboard(reply);
+        }
+        return null;
     }
 
     static byte Sum(byte[] r) => (byte)r.Take(19).Sum(b => b);
@@ -51,13 +54,15 @@ static class Compx
     public static async Task<List<Reading>> ReadMiceAsync(List<HidDevice> hid)
     {
         var result = new List<Reading>();
-        foreach (var dev in hid.Where(d => IsVendorCollection(d, 17)).DistinctBy(d => (d.Vid, d.Pid)))
+        foreach (var dev in hid.Where(d => IsVendorCollection(d, 17)).DistinctBy(d => (d.Vid, d.Pid, d.Copy)))
         {
-            var key = $"compx-{dev.Vid:X4}-{dev.Pid:X4}";
-            Reading? reading = null;
-            using (var channel = HidChannel.Open(dev.Path))
-                if (channel != null && await channel.AskAsync(MouseQuery(), IsMouseReply, 1000) is { } reply)
-                    reading = new(key, dev.Product.Length > 0 ? dev.Product : Text("2.4 GHz mouse", "Миша 2.4 ГГц"), DeviceKind.Mouse, reply[6], reply[7] == 1);
+            var key = $"compx-{dev.Vid:X4}-{dev.Pid:X4}{dev.Copy}";
+            var reading = await DeviceReader.TryAsync(key, async () =>
+            {
+                using var channel = HidChannel.Open(dev.Path);
+                if (channel == null || await channel.AskAsync(MouseQuery(), IsMouseReply, 1000) is not { } reply) return null;
+                return new Reading(key, dev.Product.Length > 0 ? dev.Product : Text("2.4 GHz mouse", "Миша 2.4 ГГц"), DeviceKind.Mouse, reply[6], reply[7] == 1);
+            });
             if (DeviceReader.OnceAnswered(key, reading) is { } shown) result.Add(shown);
         }
         return result;

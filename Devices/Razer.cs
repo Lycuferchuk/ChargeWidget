@@ -12,9 +12,9 @@ static class Razer
     public static async Task<List<Reading>> ReadAsync(List<HidDevice> hid)
     {
         var result = new List<Reading>();
-        foreach (var group in hid.Where(d => d.Vid == 0x1532 && d.FeatureLength == 91).GroupBy(d => d.Pid))
+        foreach (var group in hid.Where(d => d.Vid == 0x1532 && d.FeatureLength == 91).GroupBy(d => (d.Pid, d.Copy)))
         {
-            var key = $"razer-{group.Key:X4}";
+            var key = $"razer-{group.Key.Pid:X4}{group.Key.Copy}";
             Reading? reading = null;
             foreach (var dev in group)
                 if ((reading = await ReadDeviceAsync(dev, key)) != null) break;

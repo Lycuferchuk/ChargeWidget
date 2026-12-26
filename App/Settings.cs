@@ -22,7 +22,17 @@ class Settings
     }
     public void Save()
     {
-        try { System.IO.File.WriteAllText(File, JsonSerializer.Serialize(this)); }
+        try
+        {
+            // Written aside and then swapped in, so that an interruption cannot leave half a file.
+            var fresh = File + ".new";
+            using (var stream = System.IO.File.Create(fresh))
+            {
+                JsonSerializer.Serialize(stream, this);
+                stream.Flush(true);
+            }
+            System.IO.File.Move(fresh, File, true);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

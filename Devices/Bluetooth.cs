@@ -6,7 +6,7 @@ using static ChargeWidget.Language;
 
 namespace ChargeWidget;
 
-/// Bluetooth devices: the standard Battery Service, then the level Windows itself keeps for the device.
+/// Bluetooth devices: the standard Battery Service, then Samsung's channel, then the level Windows itself keeps for the device.
 static class Bluetooth
 {
     const string BatteryProperty = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
@@ -25,24 +25,28 @@ static class Bluetooth
         }
 
         foreach (var info in await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)))
-        {
-            using var dev = await BluetoothLEDevice.FromIdAsync(info.Id);
-            if (dev == null) continue;
-            var e = Entry(dev.BluetoothAddress, info.Name);
-            e.Kind = FromAppearance(dev.Appearance.RawValue);
-            if (dev.ConnectionStatus != BluetoothConnectionStatus.Connected) continue;
-            e.Connected = true;
-            try { e.Levels = await ReadGattAsync(dev); }
-            catch (Exception ex) { Log.Write($"GATT {info.Name}: {ex.Message}"); }
-        }
+            await DeviceReader.TryAsync<object>(info.Name, async () =>
+            {
+                using var dev = await BluetoothLEDevice.FromIdAsync(info.Id);
+                if (dev == null) return null;
+                var e = Entry(dev.BluetoothAddress, info.Name);
+                e.Kind = FromAppearance(dev.Appearance.RawValue);
+                if (dev.ConnectionStatus != BluetoothConnectionStatus.Connected) return null;
+                e.Connected = true;
+                e.Levels = await ReadGattAsync(dev);
+                return null;
+            });
         foreach (var info in await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true)))
-        {
-            using var dev = await BluetoothDevice.FromIdAsync(info.Id);
-            if (dev == null) continue;
-            var e = Entry(dev.BluetoothAddress, info.Name);
-            e.Connected |= dev.ConnectionStatus == BluetoothConnectionStatus.Connected;
-            if (e.Kind == DeviceKind.Other) e.Kind = FromClass(dev.ClassOfDevice);
-        }
+            await DeviceReader.TryAsync<object>(info.Name, async () =>
+            {
+                using var dev = await BluetoothDevice.FromIdAsync(info.Id);
+                if (dev == null) return null;
+                var e = Entry(dev.BluetoothAddress, info.Name);
+                e.Connected |= dev.ConnectionStatus == BluetoothConnectionStatus.Connected;
+                if (e.Kind == DeviceKind.Other) e.Kind = FromClass(dev.ClassOfDevice);
+                if (e.Connected && e.Levels.Count == 0) e.Levels = await GalaxyBuds.ReadAsync(dev);
+                return null;
+            });
 
         if (found.Values.Any(e => e.Connected && e.Levels.Count == 0))
         {

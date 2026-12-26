@@ -18,6 +18,7 @@ sealed class Host : Form
     readonly Dictionary<string, Shown> _shown = [];
     readonly List<TrayIcon> _icons = [];
     readonly HashSet<string> _warned = [];
+    HashSet<string> _asleep = [];
     readonly System.Windows.Forms.Timer _poll = new();
     readonly System.Windows.Forms.Timer _wake = new() { Interval = 5_000 };
     readonly System.Windows.Forms.Timer _soon = new() { Interval = 2_000 };
@@ -58,7 +59,7 @@ sealed class Host : Form
         RefreshDevices();
     }
 
-    void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) BeginInvoke(RefreshSoon); }
+    void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) BeginInvoke(() => { _retries = 0; RefreshSoon(); }); }
     void OnPreference(object s, UserPreferenceChangedEventArgs e)
     {
         // Theme changes arrive as General; the other categories do not affect the drawing.
@@ -76,9 +77,12 @@ sealed class Host : Form
             Remember(readings);
             Draw();
             WarnLow();
-            // The retry timer runs only while some device is asleep.
-            _wake.Enabled = _shown.Values.Any(NeedsRetry);
-            if (!_wake.Enabled) _retries = 0;
+            // The retry timer runs only while some device is asleep. The attempts start over whenever a device
+            // falls asleep or wakes up, so one that stays off does not use up those of the others.
+            var asleep = _shown.Where(p => NeedsRetry(p.Value)).Select(p => p.Key).ToHashSet();
+            if (!asleep.SetEquals(_asleep)) _retries = 0;
+            _asleep = asleep;
+            _wake.Enabled = asleep.Count > 0;
         }
         finally { _busy = false; _lastRead = DateTime.Now; }
         if (_again) { _again = false; RefreshSoon(); }
@@ -100,12 +104,11 @@ sealed class Host : Form
                 save = true;
                 continue;
             }
-            // No level: asleep, or on a cable. Such a device keeps its last one; others never report any.
-            SavedLevel? last = null;
-            if (r.Note == null || r.Charging)
-                last = _shown.TryGetValue(r.Key, out var shown) && shown.Reading.Level is { } known ? new(known, shown.Time)
-                    : _settings.Last.GetValueOrDefault(r.Key);
-            _shown[r.Key] = new(r with { Level = last?.Level }, last?.Time ?? now, !r.Charging);
+            // No level: asleep, on a cable, or a failed read. The device keeps its last one if it ever had any,
+            // and then a note that it does not report its battery would be wrong.
+            var last = _shown.TryGetValue(r.Key, out var shown) && shown.Reading.Level is { } known ? new(known, shown.Time)
+                : _settings.Last.GetValueOrDefault(r.Key);
+            _shown[r.Key] = new(r with { Level = last?.Level, Note = last == null || r.Charging ? r.Note : null }, last?.Time ?? now, !r.Charging);
         }
         if (save) _settings.Save();
     }
