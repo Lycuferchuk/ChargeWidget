@@ -12,6 +12,14 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 
 The interface is in English and Ukrainian. It follows the language of Windows until you choose one in the menu.
 
+## Install
+
+1. Download `ChargeWidget.exe` from the [latest release](https://github.com/Lycuferchuk/ChargeWidget/releases/latest).
+2. Put it in a folder of its own that you can write to, because the settings are saved next to it.
+3. Run it. If Windows asks for the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64), install it first.
+
+The program is not signed, so Windows may show a SmartScreen warning.
+
 ## Supported devices
 
 | Device | Where the level comes from | Tested |
@@ -57,3 +65,7 @@ The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Ru
 ## Credits
 
 These projects helped me understand the device protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), [GalaxyBudsClient](https://github.com/timschneeb/GalaxyBudsClient), [OpenRazer](https://github.com/openrazer/openrazer) and the Linux [hid-logitech-hidpp](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c) driver.
+
+## License
+
+[MIT](LICENSE)
