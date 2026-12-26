@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace ChargeWidget;
 
-static class Art
+static class TrayArt
 {
     public static string Glyph(DeviceKind k) => k switch
     {

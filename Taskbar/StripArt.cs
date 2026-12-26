@@ -30,7 +30,7 @@ static class StripArt
                 float icon = (float)Math.Round(x);
                 if (r.Charging) marks.Add(g => Bolt(g, icon + 9 * scale, scale, theme.Success));
                 else if (devices[i].Stale) marks.Add(g => Sleep(g, icon, scale, ink));
-                Add(Art.Glyph(r.Kind), icons, ink, 6);
+                Add(TrayArt.Glyph(r.Kind), icons, ink, 6);
                 if (r.Level != null || !r.Charging) Add(r.Level is { } level ? level + "%" : "–", font, ink, 0);
             }
         }
