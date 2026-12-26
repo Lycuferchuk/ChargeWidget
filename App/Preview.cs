@@ -26,7 +26,7 @@ static class Preview
             for (int v = 0; v < 4; v++)
             {
                 int size = v % 2 == 0 ? 16 : 24;
-                using var icon = Art.Tray(sets[i], size, new Theme(v > 1));
+                using var icon = TrayArt.Tray(sets[i], size, new Theme(v > 1));
                 g.DrawImage(icon, 10 + v * 190, 8 + i * 98, 96, 96);
                 g.DrawImage(icon, 130 + v * 190, 40 + i * 98, size, size);
             }

@@ -37,6 +37,16 @@ dotnet publish -c Release -o out
 
 The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
 
+## Source layout
+
+| Folder | Contents |
+| --- | --- |
+| `App` | Start-up, the main window that ties everything together, settings and languages |
+| `Devices` | One reader per protocol, and access to HID devices |
+| `Taskbar` | The strip on the taskbar and the tray icon |
+| `Interface` | The menu, its window, colors and fonts |
+| `Assets` | The program icon and manifest |
+
 ## Diagnostics
 
 - `ChargeWidget.exe --dump file.txt` writes the raw device replies.
