@@ -33,8 +33,8 @@ sealed class FluentMenu(FluentMenu? parent = null) : FluentWindow
     /// Opens above the given point, centred on it like the taskbar's own menus.
     public void ShowAt(Point at)
     {
-        var size = Measure();
         Location = at;
+        var size = Measure();
         var area = Screen.FromPoint(at).WorkingArea;
         Place(new Point(at.X - size.Width / 2, at.Y - size.Height), size, area);
         Appear(8, 167);
@@ -48,6 +48,7 @@ sealed class FluentMenu(FluentMenu? parent = null) : FluentWindow
 
     Size Measure()
     {
+        _ = Handle; // only an existing window knows the scale of its display
         using var g = Graphics.FromHwnd(0);
         using var font = Fonts.Body(Zoom);
         float text = 0;
@@ -105,6 +106,7 @@ sealed class FluentMenu(FluentMenu? parent = null) : FluentWindow
             if (row.Children == null) return;
             _open = index;
             _child = new FluentMenu(this) { _rows = row.Children, Owner = this };
+            _child.Location = Location;
             var size = _child.Measure();
             var area = Screen.FromControl(this).WorkingArea;
             int x = Right - S(4);

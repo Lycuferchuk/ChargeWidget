@@ -18,6 +18,7 @@ sealed class Host : Form
     readonly Dictionary<string, Shown> _shown = [];
     readonly List<TrayIcon> _icons = [];
     readonly HashSet<string> _warned = [];
+    HashSet<string> _asleep = [];
     readonly System.Windows.Forms.Timer _poll = new();
     readonly System.Windows.Forms.Timer _wake = new() { Interval = 5_000 };
     readonly System.Windows.Forms.Timer _soon = new() { Interval = 2_000 };
@@ -58,7 +59,7 @@ sealed class Host : Form
         RefreshDevices();
     }
 
-    void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) BeginInvoke(RefreshSoon); }
+    void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) BeginInvoke(() => { _retries = 0; RefreshSoon(); }); }
     void OnPreference(object s, UserPreferenceChangedEventArgs e)
     {
         // Theme changes arrive as General; the other categories do not affect the drawing.
@@ -76,9 +77,12 @@ sealed class Host : Form
             Remember(readings);
             Draw();
             WarnLow();
-            // The retry timer runs only while some device is asleep.
-            _wake.Enabled = _shown.Values.Any(NeedsRetry);
-            if (!_wake.Enabled) _retries = 0;
+            // The retry timer runs only while some device is asleep. The attempts start over whenever a device
+            // falls asleep or wakes up, so one that stays off does not use up those of the others.
+            var asleep = _shown.Where(p => NeedsRetry(p.Value)).Select(p => p.Key).ToHashSet();
+            if (!asleep.SetEquals(_asleep)) _retries = 0;
+            _asleep = asleep;
+            _wake.Enabled = asleep.Count > 0;
         }
         finally { _busy = false; _lastRead = DateTime.Now; }
         if (_again) { _again = false; RefreshSoon(); }
@@ -89,23 +93,34 @@ sealed class Host : Form
         var now = DateTime.Now;
         bool save = false;
         foreach (var gone in _shown.Keys.Except(readings.Select(r => r.Key)).ToList()) _shown.Remove(gone);
-        foreach (var r in readings)
+        // The disk is touched only when the level changed or the saved time got old.
+        void Keep(string key, int level)
         {
+            if (_settings.Last.TryGetValue(key, out var old) && old.Level == level && now - old.Time < TimeSpan.FromMinutes(30)) return;
+            _settings.Last[key] = new(level, now);
+            save = true;
+        }
+        foreach (var reading in readings)
+        {
+            var r = reading;
+            if (r.Earbuds is { } buds)
+            {
+                // The case is out of reach most of the time, so its last level stays.
+                var caseKey = r.Key + "-case";
+                if (buds.Case is { } charge) Keep(caseKey, charge);
+                else r = r with { Earbuds = buds with { Case = _settings.Last.GetValueOrDefault(caseKey)?.Level } };
+            }
             if (r.Level is { } level)
             {
                 _shown[r.Key] = new(r, now, false);
-                // The disk is touched only when the level changed or the saved time got old.
-                if (_settings.Last.TryGetValue(r.Key, out var old) && old.Level == level && now - old.Time < TimeSpan.FromMinutes(30)) continue;
-                _settings.Last[r.Key] = new(level, now);
-                save = true;
+                Keep(r.Key, level);
                 continue;
             }
-            // No level: asleep, or on a cable. Such a device keeps its last one; others never report any.
-            SavedLevel? last = null;
-            if (r.Note == null || r.Charging)
-                last = _shown.TryGetValue(r.Key, out var shown) && shown.Reading.Level is { } known ? new(known, shown.Time)
-                    : _settings.Last.GetValueOrDefault(r.Key);
-            _shown[r.Key] = new(r with { Level = last?.Level }, last?.Time ?? now, !r.Charging);
+            // No level: asleep, on a cable, or a failed read. The device keeps its last one if it ever had any,
+            // and then a note that it does not report its battery would be wrong.
+            var last = _shown.TryGetValue(r.Key, out var shown) && shown.Reading.Level is { } known ? new(known, shown.Time)
+                : _settings.Last.GetValueOrDefault(r.Key);
+            _shown[r.Key] = new(r with { Level = last?.Level, Note = last == null || r.Charging ? r.Note : null }, last?.Time ?? now, !r.Charging);
         }
         if (save) _settings.Save();
     }
@@ -167,6 +182,14 @@ sealed class Host : Form
         return text;
     }
 
+    /// Levels of the earbuds and their case, as far as they are known.
+    static string Parts(EarbudLevels? buds)
+    {
+        if (buds == null) return "";
+        var parts = new[] { (Text("L", "Л"), buds.Left), (Text("R", "П"), buds.Right), (Text("Case", "Кейс"), buds.Case) };
+        return string.Concat(parts.Where(p => p.Item2 != null).Select(p => $"  ·  {p.Item1} {p.Item2}%"));
+    }
+
     void WarnLow()
     {
         foreach (var (key, s) in _shown)
@@ -225,7 +248,7 @@ sealed class Host : Form
         menu.Add(Text("Refresh now", "Оновити зараз"), "\uE72C", RefreshDevices);
         menu.AddSeparator();
         menu.AddSubmenu(Text("Devices", "Пристрої"), "\uE772", _shown.OrderBy(p => p.Value.Reading.Kind).Select(p => new Choice(
-            p.Value.Reading.Name, TrayArt.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
+            p.Value.Reading.Name + Parts(p.Value.Reading.Earbuds), TrayArt.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
             Change(() => { if (!_settings.Hidden.Remove(p.Key)) _settings.Hidden.Add(p.Key); }))));
         menu.AddSubmenu(Text("Refresh interval", "Частота оновлення"), "\uE916", new[] { 1, 5, 15, 30 }.Select(n => new Choice(
             n == 1 ? Text("Every minute", "Щохвилини") : Text($"Every {n} min", $"Кожні {n} хв"), "\uE823", _settings.PollMinutes == n,

@@ -5,6 +5,7 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 ## Features
 
 - A strip on the taskbar with an icon and a percentage for each connected device. Drag it along the taskbar to move it.
+- Galaxy Buds: the level of each earbud and of the case, in the **Devices** menu.
 - Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
 - A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
 - Dark and light themes.
@@ -16,6 +17,7 @@ The interface is in English and Ukrainian. It follows the language of Windows un
 | Device | Where the level comes from | Tested |
 | --- | --- | --- |
 | Bluetooth | The standard Battery Service, or the level Windows keeps for the device | No |
+| Samsung Galaxy Buds | Samsung's serial channel over Bluetooth, status message `0x61` | Buds2 Pro |
 | MCHOSE mice, 2.4 GHz (VID `3837`) | Feature report `0x11`, command `0x06` | A7 V2 Ultra+ |
 | Keyboards on the Compx receiver `3554:FA09` (AULA, MCHOSE and others) | Report `0x13`, command `0x4A` | One keyboard |
 | Mice on Compx receivers (VID `3554`, `373B`, `3710`, `3770`, `33E4`, `3662`) | Report `0x08`, command `0x04` | No |
@@ -54,4 +56,4 @@ The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Ru
 
 ## Credits
 
-These projects helped me understand the device protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), [OpenRazer](https://github.com/openrazer/openrazer) and the Linux [hid-logitech-hidpp](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c) driver.
+These projects helped me understand the device protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), [GalaxyBudsClient](https://github.com/timschneeb/GalaxyBudsClient), [OpenRazer](https://github.com/openrazer/openrazer) and the Linux [hid-logitech-hidpp](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c) driver.

@@ -7,9 +7,10 @@ namespace ChargeWidget;
 /// Long report: 0x11, device index, feature index, function (high nibble) and caller id (low nibble), 16 parameters.
 static class Logitech
 {
-    const byte Caller = 0x0A; // separates our replies from those meant for other programs
     const ushort Root = 0, NameAndType = 0x0005, LevelStatus = 0x1000, Voltage = 0x1001, UnifiedBattery = 0x1004;
 
+    static readonly byte[] Slots = [0xFF, 1, 2, 3, 4, 5, 6]; // 0xFF is the device itself when it is on a cable
+    static uint _requests;
     static readonly ConcurrentDictionary<string, (string Name, DeviceKind Kind)> Names = new();
 
     public static async Task<List<Reading>> ReadAsync(List<HidDevice> hid)
@@ -17,22 +18,29 @@ static class Logitech
         var result = new List<Reading>();
         foreach (var dev in hid.Where(d => d.Vid == 0x046D && d.UsagePage >= 0xFF00 && (d.Usage & 0xFF) == 2 && d.OutputLength == 20))
         {
-            using var channel = HidChannel.Open(dev.Path);
-            if (channel == null) continue;
-            // A receiver has up to six devices and stays silent about the absent ones, so all are asked at once.
-            byte[] all = [0xFF, 1, 2, 3, 4, 5, 6];
-            foreach (var index in all) await channel.WriteAsync(Request(index, 0, 0, UnifiedBattery >> 8, UnifiedBattery & 0xFF));
-            var awake = new HashSet<byte>();
-            await channel.ReadAsync(r => { if (IsReply(r, r.ElementAtOrDefault(1), 0, 0)) awake.Add(r[1]); return awake.Count == all.Length; }, 600);
-
-            foreach (var index in all)
+            string Key(byte index) => $"logitech-{dev.Pid:X4}{dev.Copy}-{index}";
+            var readings = new Dictionary<byte, Reading?>();
+            await DeviceReader.TryAsync<object>("Logitech " + dev.Product, async () =>
             {
-                var key = $"logitech-{dev.Pid:X4}-{index}";
-                var reading = awake.Contains(index) ? await ReadDeviceAsync(channel, index, key, dev.Product) : null;
-                if (DeviceReader.OnceAnswered(key, reading) is { } shown) result.Add(shown);
-            }
+                using var channel = HidChannel.Open(dev.Path);
+                if (channel == null) return null;
+                foreach (var index in await FindAwakeAsync(channel)) readings[index] = await ReadDeviceAsync(channel, index, Key(index), dev.Product);
+                return null;
+            });
+            foreach (var index in Slots)
+                if (DeviceReader.OnceAnswered(Key(index), readings.GetValueOrDefault(index)) is { } shown) result.Add(shown);
         }
         return result;
+    }
+
+    /// A receiver has up to six devices and stays silent about the absent ones, so all are asked at once.
+    static async Task<HashSet<byte>> FindAwakeAsync(HidChannel channel)
+    {
+        byte address = Address(0);
+        foreach (var index in Slots) await channel.WriteAsync(Request(index, 0, address, UnifiedBattery >> 8, UnifiedBattery & 0xFF));
+        var awake = new HashSet<byte>();
+        await channel.ReadAsync(r => { if (IsReply(r, r.ElementAtOrDefault(1), 0, address)) awake.Add(r[1]); return awake.Count == Slots.Length; }, 600);
+        return awake;
     }
 
     static async Task<Reading?> ReadDeviceAsync(HidChannel channel, byte index, string key, string product)
@@ -77,26 +85,28 @@ static class Logitech
     /// The parameters of the reply, or null for an error or no answer.
     static async Task<byte[]?> CallAsync(HidChannel channel, byte index, byte feature, int function, params byte[] parameters)
     {
-        var reply = await channel.AskAsync(Request(index, feature, function, parameters),
-            r => IsReply(r, index, feature, function) || IsError(r, index, feature, function), 500);
+        byte address = Address(function);
+        var reply = await channel.AskAsync(Request(index, feature, address, parameters),
+            r => IsReply(r, index, feature, address) || IsError(r, index, feature, address), 500);
         return reply == null || reply[2] == 0xFF ? null : reply[4..];
     }
 
-    internal static byte[] Request(byte index, byte feature, int function, params byte[] parameters)
+    internal static byte[] Request(byte index, byte feature, byte address, params byte[] parameters)
     {
         var report = new byte[20];
-        report[0] = 0x11; report[1] = index; report[2] = feature; report[3] = Address(function);
+        report[0] = 0x11; report[1] = index; report[2] = feature; report[3] = address;
         parameters.CopyTo(report, 4);
         return report;
     }
 
-    static byte Address(int function) => (byte)(function << 4 | Caller);
+    /// The caller id changes with every request, so that a late reply is not taken for the answer to the next one.
+    static byte Address(int function) => (byte)(function << 4 | 8 | (int)(Interlocked.Increment(ref _requests) & 7));
 
-    internal static bool IsReply(byte[] r, byte index, byte feature, int function) =>
-        r.Length == 20 && r[0] == 0x11 && r[1] == index && r[2] == feature && r[3] == Address(function);
+    internal static bool IsReply(byte[] r, byte index, byte feature, byte address) =>
+        r.Length == 20 && r[0] == 0x11 && r[1] == index && r[2] == feature && r[3] == address;
 
-    internal static bool IsError(byte[] r, byte index, byte feature, int function) =>
-        r.Length == 20 && r[0] == 0x11 && r[1] == index && r[2] == 0xFF && r[3] == feature && r[4] == Address(function);
+    internal static bool IsError(byte[] r, byte index, byte feature, byte address) =>
+        r.Length == 20 && r[0] == 0x11 && r[1] == index && r[2] == 0xFF && r[3] == feature && r[4] == address;
 
     internal static (int?, bool)? ParseUnified(byte[]? p)
     {
