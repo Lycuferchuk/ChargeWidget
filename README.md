@@ -1,39 +1,41 @@
 # TrayCharge
 
-Віджет для панелі завдань Windows 11, який показує заряд миші, клавіатури, навушників та інших бездротових пристроїв.
+A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard, headphones and other wireless devices.
 
-## Можливості
+## Features
 
-- Смужка на панелі завдань: іконка й відсоток для кожного під'єднаного пристрою. Її можна перетягувати вздовж панелі.
-- Позначки в самій іконці: блискавка під час зарядки, «Zz», коли пристрій спить (тоді показано останній відомий заряд).
-- Меню в стилі WinUI 3 на лівий або правий клік: вибір пристроїв, частота оновлення, сповіщення про низький заряд, запуск з Windows.
-- Темна й світла теми.
+- A strip on the taskbar with an icon and a percentage for each connected device. Drag it along the taskbar to move it.
+- Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
+- A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
+- Dark and light themes.
 
-## Які пристрої підтримуються
+The interface is in Ukrainian.
 
-| Пристрій | Звідки береться заряд |
+## Supported devices
+
+| Device | Where the level comes from |
 | --- | --- |
-| Bluetooth | стандартна служба Battery Service або рівень, який зберігає сама Windows |
-| Миші MCHOSE, приймач 2.4 ГГц (VID `3837`) | feature report `0x11`, команда `0x06` |
-| Клавіатури на приймачі Compx (`3554:FA09`) | report `0x13`, команда `0x4A` |
+| Bluetooth | The standard Battery Service, or the level Windows keeps for the device |
+| MCHOSE mice on a 2.4 GHz receiver (VID `3837`) | Feature report `0x11`, command `0x06` |
+| Keyboards on a Compx receiver (`3554:FA09`) | Report `0x13`, command `0x4A` |
 
-Перевірено на миші MCHOSE A7 V2 Ultra+ і клавіатурі з приймачем `3554:FA09`. Під'єднана кабелем клавіатура не повідомляє справжнього рівня, тому віджет показує останній відомий.
+Tested with an MCHOSE A7 V2 Ultra+ mouse and a keyboard on the `3554:FA09` receiver. A keyboard on a cable does not report its real level, so the widget shows the last known one.
 
-## Збірка
+## Build
 
-Потрібні Windows 11 і .NET 10 SDK.
+You need Windows 11 and the .NET 10 SDK.
 
 ```powershell
 dotnet publish -c Release -o out
 ```
 
-Готова програма: `out\TrayCharge.exe`. Для запуску потрібен .NET 10 Desktop Runtime. Налаштування зберігаються у `settings.json` поруч із програмою.
+The result is `out\TrayCharge.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
 
-## Діагностика
+## Diagnostics
 
-- `TrayCharge.exe --dump файл.txt` записує сирі відповіді пристроїв.
-- `TrayCharge.exe --preview файл.png` малює віджет із тестовими даними.
+- `TrayCharge.exe --dump file.txt` writes the raw device replies.
+- `TrayCharge.exe --preview file.png` renders the widget with sample data.
 
-## Подяки
+## Credits
 
-Протоколи приймачів допомогли зрозуміти проєкти [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor) і [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor).
+These projects helped me understand the receiver protocols: [MCHOSE-A7V2UltraPlus-Battery](https://github.com/ackd7/MCHOSE-A7V2UltraPlus-Battery), [MchoseBatteryTray](https://github.com/HifumiDaisuki01/MchoseBatteryTray), [mchose-linux](https://github.com/icepie/mchose-linux), [peripheral-battery-monitor](https://github.com/Brien26/peripheral-battery-monitor) and [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor).
