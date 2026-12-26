@@ -149,7 +149,7 @@ sealed class Host : Form
         while (_icons.Count < groups.Count) _icons.Add(new TrayIcon(Handle, StableId("tray" + _icons.Count)));
         for (int i = 0; i < groups.Count; i++)
         {
-            using var bmp = Art.Tray(groups[i], SystemInformation.SmallIconSize.Width, Theme.Taskbar);
+            using var bmp = TrayArt.Tray(groups[i], SystemInformation.SmallIconSize.Width, Theme.Taskbar);
             _icons[i].Set(bmp, string.Join("\n", groups[i].Select(s => $"{s.Reading.Name}: {Describe(s)}")));
         }
         PromoteNewIcons();
@@ -183,7 +183,7 @@ sealed class Host : Form
     {
         if (_icons.Count > 0) { _icons[0].Notify(title, text); return; }
         using var icon = new TrayIcon(Handle, StableId("notify"));
-        using (var bmp = Art.Tray(OnTaskbar().Take(2).ToList(), SystemInformation.SmallIconSize.Width, Theme.Taskbar)) icon.Set(bmp, title);
+        using (var bmp = TrayArt.Tray(OnTaskbar().Take(2).ToList(), SystemInformation.SmallIconSize.Width, Theme.Taskbar)) icon.Set(bmp, title);
         icon.Notify(title, text);
         await Task.Delay(10_000);
     }
@@ -225,7 +225,7 @@ sealed class Host : Form
         menu.Add(Text("Refresh now", "Оновити зараз"), "\uE72C", RefreshDevices);
         menu.AddSeparator();
         menu.AddSubmenu(Text("Devices", "Пристрої"), "\uE772", _shown.OrderBy(p => p.Value.Reading.Kind).Select(p => new Choice(
-            p.Value.Reading.Name, Art.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
+            p.Value.Reading.Name, TrayArt.Glyph(p.Value.Reading.Kind), !_settings.Hidden.Contains(p.Key),
             Change(() => { if (!_settings.Hidden.Remove(p.Key)) _settings.Hidden.Add(p.Key); }))));
         menu.AddSubmenu(Text("Refresh interval", "Частота оновлення"), "\uE916", new[] { 1, 5, 15, 30 }.Select(n => new Choice(
             n == 1 ? Text("Every minute", "Щохвилини") : Text($"Every {n} min", $"Кожні {n} хв"), "\uE823", _settings.PollMinutes == n,
