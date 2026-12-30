@@ -47,6 +47,12 @@ dotnet publish -c Release -o out
 
 The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
 
+To run the tests of the device reply parsers:
+
+```powershell
+dotnet test Tests
+```
+
 ## Source layout
 
 | Folder | Contents |
@@ -56,6 +62,7 @@ The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Ru
 | `Taskbar` | The strip on the taskbar and the tray icon |
 | `Interface` | The menu, its window, colors and fonts |
 | `Assets` | The program icon and manifest |
+| `Tests` | Tests of the device reply parsers, on synthetic packets |
 
 ## Diagnostics
 
