@@ -282,8 +282,8 @@ sealed class Host : Form
         bool failed = !_settings.Save();
         if (failed && !_saveFailed)
             Notify(Text("Settings not saved", "Налаштування не збережено"),
-                Text("Can't write to the program's folder. Move ChargeWidget to a folder you can write to.",
-                    "Не вдалося записати в папку програми. Перемістіть ChargeWidget у папку, доступну для запису."));
+                Text("Can't write settings.json. Check that you can write to the program's folder and that the disk has free space.",
+                    "Не вдалося записати settings.json. Перевірте, чи папка програми доступна для запису і чи є вільне місце на диску."));
         _saveFailed = failed;
     }
 
