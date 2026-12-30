@@ -25,7 +25,7 @@ sealed class Host : Form
     readonly int _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     FluentMenu? _menu;
     Strip? _strip;
-    bool _busy, _again;
+    bool _busy, _again, _saveFailed;
     int _retries;
     DateTime _lastRead;
 
@@ -122,7 +122,7 @@ sealed class Host : Form
                 : _settings.Last.GetValueOrDefault(r.Key);
             _shown[r.Key] = new(r with { Level = last?.Level, Note = last == null || r.Charging ? r.Note : null }, last?.Time ?? now, !r.Charging);
         }
-        if (save) _settings.Save();
+        if (save) SaveSettings();
     }
 
     /// Connected devices the user has not switched off in the menu.
@@ -147,7 +147,7 @@ sealed class Host : Form
     {
         var strip = new Strip { Offset = _settings.StripOffset };
         strip.MenuRequested += () => ShowMenu(new Point(strip.Bounds.Left + strip.Bounds.Width / 2, strip.Bounds.Top));
-        strip.Dragged += () => { _settings.StripOffset = strip.Offset; _settings.Save(); };
+        strip.Dragged += () => { _settings.StripOffset = strip.Offset; SaveSettings(); };
         return strip;
     }
 
@@ -235,7 +235,7 @@ sealed class Host : Form
             key.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
             _settings.Promoted.Add(uid);
         }
-        _settings.Save();
+        SaveSettings();
     }
 
     void ShowMenu(Point at)
@@ -265,8 +265,7 @@ sealed class Host : Form
             l.Name, "\uE8C1", _settings.Language == l.Code,
             Change(() => { Use(_settings.Language = l.Code); RefreshDevices(); })))); // device names are translated too
         menu.AddSeparator();
-        bool autostart;
-        using (var run = Registry.CurrentUser.OpenSubKey(RunKey)) autostart = run?.GetValue("ChargeWidget") != null;
+        bool autostart = StartsWithWindows();
         menu.Add(Text("Start with Windows", "Запускати з Windows"), "\uE770", () => SetAutostart(!autostart), autostart);
         menu.Add(Text("Bluetooth settings", "Параметри Bluetooth"), "\uE702", () => Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true })?.Dispose());
         menu.AddSeparator();
@@ -275,12 +274,32 @@ sealed class Host : Form
         menu.ShowAt(at);
     }
 
-    Action Change(Action change) => () => { change(); _settings.Save(); Draw(); };
+    Action Change(Action change) => () => { change(); Draw(); SaveSettings(); }; // drawn first: it may remove the icon a notification needs
+
+    /// Tells the user once when saving starts to fail, and again only after it has worked in between.
+    void SaveSettings()
+    {
+        bool failed = !_settings.Save();
+        if (failed && !_saveFailed)
+            Notify(Text("Settings not saved", "Налаштування не збережено"),
+                Text("Can't write to the program's folder. Move ChargeWidget to a folder you can write to.",
+                    "Не вдалося записати в папку програми. Перемістіть ChargeWidget у папку, доступну для запису."));
+        _saveFailed = failed;
+    }
+
+    static string RunCommand => $"\"{Environment.ProcessPath}\"";
+
+    /// Only an entry for this very file counts: after the program is moved, the old one starts nothing.
+    static bool StartsWithWindows()
+    {
+        using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+        return string.Equals(run?.GetValue("ChargeWidget") as string, RunCommand, StringComparison.OrdinalIgnoreCase);
+    }
 
     static void SetAutostart(bool on)
     {
         using var run = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) run.SetValue("ChargeWidget", $"\"{Environment.ProcessPath}\"");
+        if (on) run.SetValue("ChargeWidget", RunCommand);
         else run.DeleteValue("ChargeWidget", false);
     }
 

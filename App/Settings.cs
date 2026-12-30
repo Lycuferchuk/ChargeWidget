@@ -20,7 +20,8 @@ class Settings
         try { return JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(File)) ?? new(); }
         catch (Exception) { return new(); } // missing or damaged file: defaults
     }
-    public void Save()
+    /// False when the file could not be written, for example in a read-only folder.
+    public bool Save()
     {
         try
         {
@@ -32,8 +33,9 @@ class Settings
                 stream.Flush(true);
             }
             System.IO.File.Move(fresh, File, true);
+            return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }
 
