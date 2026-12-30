@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build ChargeWidget.csproj -c Release
+
+      # Runs every project whose file name contains "Test", and does nothing while there are none.
+      - name: Test
+        run: |
+          $projects = @(git ls-files '*Test*.csproj')
+          if ($projects.Count -eq 0) {
+            Write-Host 'No test projects found.'
+            exit 0
+          }
+          $failed = $false
+          foreach ($project in $projects) {
+            dotnet test $project -c Release
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
