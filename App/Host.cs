@@ -22,14 +22,16 @@ sealed class Host : Form
     readonly System.Windows.Forms.Timer _poll = new();
     readonly System.Windows.Forms.Timer _wake = new() { Interval = 5_000 };
     readonly System.Windows.Forms.Timer _soon = new() { Interval = 2_000 };
+    readonly System.Windows.Forms.Timer _update = new() { Interval = 30_000 }; // soon after the start, then every six hours
     readonly int _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     FluentMenu? _menu;
     Strip? _strip;
-    bool _busy, _again, _saveFailed;
+    bool _busy, _again, _saveFailed, _updating;
     int _retries;
     DateTime _lastRead;
 
-    public Host()
+    /// The updater starts the program with "--updated" or "--update-failed".
+    public Host(string? started = null)
     {
         ShowInTaskbar = false;
         _ = Handle;
@@ -44,7 +46,44 @@ sealed class Host : Form
         SystemEvents.UserPreferenceChanged += OnPreference;
         Draw(); // placeholder until the first readings arrive
         RefreshDevices();
+        if (!Updater.Enabled) return;
+        _update.Tick += (_, _) => { _update.Interval = UpdateInterval; if (_settings.AutoUpdate) Update(false); };
+        if (started == "--updated") Notify(Text("ChargeWidget updated", "ChargeWidget оновлено"), Text($"Version {Updater.Current}", $"Версія {Updater.Current}"), false);
+        if (started == "--update-failed") { _update.Interval = UpdateInterval; NotifyUpdateFailed(); } // an early retry would restart it over and over
+        _update.Start();
     }
+
+    const int UpdateInterval = 6 * 60 * 60_000;
+
+    /// The automatic check is silent unless a new version cannot be installed: being offline is normal.
+    async void Update(bool asked)
+    {
+        if (_updating) return;
+        _updating = true;
+        try
+        {
+            switch (await Task.Run(() => Updater.CheckAsync(asked)))
+            {
+                case UpdateResult.Ready:
+                    while (_menu is { IsDisposed: false, Visible: true }) await Task.Delay(1_000); // do not close it under the pointer
+                    Application.Exit(); // Program puts the new version in place and starts it
+                    break;
+                case UpdateResult.UpToDate when asked:
+                    Notify(Text("No updates", "Оновлень немає"), Text($"Version {Updater.Current} is the latest.", $"Версія {Updater.Current} найновіша."), false);
+                    break;
+                case UpdateResult.Unreachable when asked:
+                    Notify(Text("Can't check for updates", "Не вдалося перевірити оновлення"), Text("GitHub did not answer. Check the internet connection.", "GitHub не відповів. Перевірте з'єднання з інтернетом."));
+                    break;
+                case UpdateResult.Failed:
+                    NotifyUpdateFailed();
+                    break;
+            }
+        }
+        finally { _updating = false; }
+    }
+
+    void NotifyUpdateFailed() => Notify(Text("Update not installed", "Оновлення не встановлено"),
+        Text("The current version keeps working. You can download the new one from GitHub.", "Поточна версія працює далі. Нову можна завантажити з GitHub."));
 
     static bool NeedsRetry(Shown s) => s.Stale && s.Reading.Note == null;
 
@@ -202,12 +241,12 @@ sealed class Host : Form
     }
 
     /// Notifications need a tray icon; with the strip a temporary one is shown for that time.
-    async void Notify(string title, string text)
+    async void Notify(string title, string text, bool warning = true)
     {
-        if (_icons.Count > 0) { _icons[0].Notify(title, text); return; }
+        if (_icons.Count > 0) { _icons[0].Notify(title, text, warning); return; }
         using var icon = new TrayIcon(Handle, StableId("notify"));
         using (var bmp = TrayArt.Tray(OnTaskbar().Take(2).ToList(), SystemInformation.SmallIconSize.Width, Theme.Taskbar)) icon.Set(bmp, title);
-        icon.Notify(title, text);
+        icon.Notify(title, text, warning);
         await Task.Delay(10_000);
     }
 
@@ -264,6 +303,9 @@ sealed class Host : Form
             { (null, Text("System", "Системна")), ("en", "English"), ("uk", "Українська") }.Select(l => new Choice(
             l.Name, "\uE8C1", _settings.Language == l.Code,
             Change(() => { Use(_settings.Language = l.Code); RefreshDevices(); })))); // device names are translated too
+        if (Updater.Enabled) menu.AddSubmenu(Text("App updates", "Оновлення програми"), "\uE896", [
+            new(Text("Install automatically", "Встановлювати автоматично"), "\uE895", _settings.AutoUpdate, Change(() => _settings.AutoUpdate = !_settings.AutoUpdate)),
+            new(Text("Check and install now", "Перевірити й установити зараз"), "\uE72C", false, () => Update(true))]);
         menu.AddSeparator();
         bool autostart = StartsWithWindows();
         menu.Add(Text("Start with Windows", "Запускати з Windows"), "\uE770", () => SetAutostart(!autostart), autostart);
@@ -332,7 +374,7 @@ sealed class Host : Form
             _icons.Clear();
             _strip?.Dispose();
             _menu?.Dispose();
-            foreach (var t in new[] { _poll, _wake, _soon }) t.Dispose();
+            foreach (var t in new[] { _poll, _wake, _soon, _update }) t.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,3 +41,61 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $failed = $true }
           }
           if ($failed) { exit 1 }
+
+      # A broken updater cannot repair itself, so a real update runs before every release.
+      - name: Update from one version to the next
+        run: ./Tests/update.ps1
+
+  # Every merge to main that changes the program becomes a release, and installed copies update to it.
+  # To release only by hand (Actions > Build > Run workflow), remove "github.event_name == 'push' ||" below.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Choose the version
+        id: version
+        run: |
+          last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ChargeWidget.csproj)
+          if [ -n "$last" ]; then
+            # Running an old job again must not publish old code under a new number.
+            if ! git merge-base --is-ancestor "$last" HEAD; then
+              echo "$last is newer than this commit, nothing to release."
+              exit 0
+            fi
+            if git diff --quiet "$last" HEAD -- App Assets Devices Interface Taskbar ChargeWidget.csproj; then
+              echo "The program has not changed since $last, nothing to release."
+              exit 0
+            fi
+            next="${last#v}"
+            next="${next%.*}.$(( ${next##*.} + 1 ))"
+            base=$(printf '%s\n' "$base" "$next" | sort -V | tail -1)
+          fi
+          echo "Releasing $base"
+          echo "next=$base" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.version.outputs.next
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        if: steps.version.outputs.next
+        env:
+          VERSION: ${{ steps.version.outputs.next }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dotnet publish ChargeWidget.csproj -c Release -o out -p:Version="$VERSION" \
+            -p:UpdateFeed="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest"
+          gh release create "v$VERSION" out/ChargeWidget.exe --target "$GITHUB_SHA" --title "ChargeWidget $VERSION" --generate-notes --latest

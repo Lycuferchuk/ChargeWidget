@@ -9,6 +9,7 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 - Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
 - A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
 - Dark and light themes.
+- Installs new versions by itself. You can turn this off in the **App updates** menu.
 
 The interface is in English and Ukrainian. It follows the language of Windows until you choose one in the menu.
 
@@ -19,6 +20,12 @@ The interface is in English and Ukrainian. It follows the language of Windows un
 3. Run it. If Windows asks for the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64), install it first.
 
 The program is not signed, so Windows may show a SmartScreen warning.
+
+## Updates
+
+Shortly after it starts and then every six hours, the program asks GitHub for the latest release. A newer one is downloaded, compared with the SHA-256 checksum that GitHub reports, started once as a test, and put in place of the old file. The widget then restarts and shows a notification. Your settings stay.
+
+Version 1.0.0 has no updater, so download the next version by hand once.
 
 ## Supported devices
 
@@ -53,16 +60,26 @@ To run the tests of the device reply parsers:
 dotnet test Tests
 ```
 
+To check a real update from one version to the next, on Windows:
+
+```powershell
+./Tests/update.ps1
+```
+
+### Releases
+
+Every merge to `main` that changes the program is published as a release by the [Build](.github/workflows/build.yml) workflow, with the last number of the version one higher. For a new major or minor version, change `Version` in `ChargeWidget.csproj`. Local builds do not update themselves.
+
 ## Source layout
 
 | Folder | Contents |
 | --- | --- |
-| `App` | Start-up, the main window that ties everything together, settings and languages |
+| `App` | Start-up, the main window that ties everything together, settings, languages and updates |
 | `Devices` | One reader per protocol, and access to HID devices |
 | `Taskbar` | The strip on the taskbar and the tray icon |
 | `Interface` | The menu, its window, colors and fonts |
 | `Assets` | The program icon and manifest |
-| `Tests` | Tests of the device reply parsers, on synthetic packets |
+| `Tests` | Tests of the device reply parsers, on synthetic packets, and of the updater |
 
 ## Diagnostics
 
