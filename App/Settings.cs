@@ -13,6 +13,7 @@ class Settings
     public string? Language { get; set; } // "uk", "en", null = as in Windows
     public bool Animate { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
+    public string? FailedUpdate { get; set; } // checksum of a release that could not be installed here
     public HashSet<string> Hidden { get; set; } = [];
     public HashSet<int> Promoted { get; set; } = [];
 

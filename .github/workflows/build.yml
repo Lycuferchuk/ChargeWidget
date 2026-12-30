@@ -42,14 +42,28 @@ jobs:
           }
           if ($failed) { exit 1 }
 
-      # A broken updater cannot repair itself, so a real update runs before every release.
+  # A broken updater cannot repair itself, so real updates run before every release.
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [damaged, renamed, good]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
       - name: Update from one version to the next
-        run: ./Tests/update.ps1
+        run: ./Tests/update.ps1 -Scenario ${{ matrix.scenario }}
 
   # Every merge to main that changes the program becomes a release, and installed copies update to it.
   # To release only by hand (Actions > Build > Run workflow), remove "github.event_name == 'push' ||" below.
   release:
-    needs: build
+    needs: [build, update]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: windows-latest
     timeout-minutes: 15
@@ -95,7 +109,11 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.next }}
           GH_TOKEN: ${{ github.token }}
+          FEED: https://api.github.com/repos/${{ github.repository }}/releases/latest
+          MSYS_NO_PATHCONV: 1 # Git Bash must not rewrite the address
         run: |
           dotnet publish ChargeWidget.csproj -c Release -o out -p:Version="$VERSION" \
-            -p:UpdateFeed="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest"
+            -p:UpdateFeed="$FEED"
+          # Without the address this version could never update itself.
+          grep -aqF "$FEED" out/ChargeWidget.exe
           gh release create "v$VERSION" out/ChargeWidget.exe --target "$GITHUB_SHA" --title "ChargeWidget $VERSION" --generate-notes --latest

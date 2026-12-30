@@ -21,8 +21,12 @@ static class Updater
     static string Fresh => Program + ".new";
     static string Old => Program + ".old";
 
-    static bool _ready;
-    static Version? _broken; // not downloaded again and again by the automatic check
+    /// Checksum of the release the last check tried to download, so that a failed one can be skipped later.
+    public static string? Checksum { get; private set; }
+    /// Set only when the program closes for the update. Exit in the menu must not start it again.
+    public static bool InstallOnExit { get; set; }
+    /// False once the running file was renamed or moved: there is nothing to replace then.
+    public static bool InPlace => File.Exists(Program);
 
     public static bool Enabled => Feed.Length > 0;
     public static Version Current { get; } = Short(Assembly.GetExecutingAssembly().GetName().Version!);
@@ -47,36 +51,46 @@ static class Updater
         json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     /// Downloads a newer release next to the program and makes sure it starts here. Install puts it in place.
-    public static async Task<UpdateResult> CheckAsync(bool asked)
+    /// The release with the checksum in "skip" is left alone.
+    public static async Task<UpdateResult> CheckAsync(string? skip)
     {
-        Release? release = null;
-        try { File.Delete(Old); } // left by the previous update
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the next check tries again
+        Checksum = null;
+        Delete(Old); // left by the previous update
         try
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-            using var http = new HttpClient();
+            using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; // the limit above covers slow downloads
             http.DefaultRequestHeaders.Add("User-Agent", "ChargeWidget"); // GitHub requires one
+            Release? release;
             byte[] program;
             try
             {
                 release = Parse(await http.GetFromJsonAsync<JsonElement>(Feed, limit.Token));
-                if (release == null || release.Version <= Current) return UpdateResult.UpToDate;
-                if (release.Version == _broken && !asked) return UpdateResult.UpToDate;
-                program = await http.GetByteArrayAsync(release.Download, limit.Token);
+                if (release == null || release.Version <= Current || release.Sha256 == skip) return UpdateResult.UpToDate;
             }
-            catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or JsonException) { return UpdateResult.Unreachable; }
+            catch (Exception e) when (IsNetwork(e)) { return UpdateResult.Unreachable; }
 
-            if (Convert.ToHexString(SHA256.HashData(program)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (!InPlace) return UpdateResult.Failed;
+            using (var file = File.Create(Fresh)) // before the download, to find out whether the folder is writable
             {
-                await File.WriteAllBytesAsync(Fresh, program);
-                if (await StartsAsync(release.Version)) { _ready = true; return UpdateResult.Ready; }
-                File.Delete(Fresh);
+                Checksum = release.Sha256;
+                try { program = await http.GetByteArrayAsync(release.Download, limit.Token); }
+                catch (Exception e) when (IsNetwork(e)) { return UpdateResult.Unreachable; }
+                if (!Convert.ToHexString(SHA256.HashData(program)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase)) return UpdateResult.Failed;
+                file.Write(program);
+                file.Flush(true); // a power cut after the swap must not leave half a program
             }
+            return await StartsAsync(release.Version) ? UpdateResult.Ready : UpdateResult.Failed;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception) { }
-        _broken = release?.Version;
-        return UpdateResult.Failed;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception) { return UpdateResult.Failed; }
+    }
+
+    static bool IsNetwork(Exception e) => e is HttpRequestException or IOException or OperationCanceledException or JsonException;
+
+    static void Delete(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// Runs the new file with --check: it may need a runtime that is not installed, or be blocked by Windows.
@@ -96,19 +110,23 @@ static class Updater
     /// and .NET loads the parts of a single-file program from its path on demand, so nothing else may run after this.
     public static void Install()
     {
-        if (!_ready) return;
-        bool moved = false;
-        try
-        {
-            File.Move(Program, Old, true);
-            moved = true;
-            File.Move(Fresh, Program);
-            Process.Start(Program, "--updated").Dispose();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
-        {
-            if (moved) File.Move(Old, Program, true);
-            Process.Start(Program, "--update-failed").Dispose();
-        }
+        if (!InstallOnExit) { if (Enabled) Delete(Fresh); return; }
+        bool moved = Move(Program, Old);
+        if (moved && Move(Fresh, Program) && Start(Program, "--updated")) return;
+        // Back to the old version, from wherever it is now.
+        if (moved) Move(Old, Program);
+        if (!Start(Program, "--update-failed")) Start(Old, "--update-failed");
+    }
+
+    static bool Move(string from, string to)
+    {
+        try { File.Move(from, to, true); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    static bool Start(string file, string argument)
+    {
+        try { Process.Start(file, argument).Dispose(); return true; }
+        catch (Exception e) when (e is Win32Exception or IOException) { return false; }
     }
 }

@@ -26,7 +26,7 @@ sealed class Host : Form
     readonly int _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     FluentMenu? _menu;
     Strip? _strip;
-    bool _busy, _again, _saveFailed, _updating;
+    bool _busy, _again, _saveFailed, _updating, _updateFailed;
     int _retries;
     DateTime _lastRead;
 
@@ -49,7 +49,7 @@ sealed class Host : Form
         if (!Updater.Enabled) return;
         _update.Tick += (_, _) => { _update.Interval = UpdateInterval; if (_settings.AutoUpdate) Update(false); };
         if (started == "--updated") Notify(Text("ChargeWidget updated", "ChargeWidget оновлено"), Text($"Version {Updater.Current}", $"Версія {Updater.Current}"), false);
-        if (started == "--update-failed") { _update.Interval = UpdateInterval; NotifyUpdateFailed(); } // an early retry would restart it over and over
+        if (started == "--update-failed") { _update.Interval = UpdateInterval; NotifyUpdateFailed(); }
         _update.Start();
     }
 
@@ -62,10 +62,17 @@ sealed class Host : Form
         _updating = true;
         try
         {
-            switch (await Task.Run(() => Updater.CheckAsync(asked)))
+            switch (await Task.Run(() => Updater.CheckAsync(asked ? null : _settings.FailedUpdate)))
             {
                 case UpdateResult.Ready:
                     while (_menu is { IsDisposed: false, Visible: true }) await Task.Delay(1_000); // do not close it under the pointer
+                    if (!asked && !_settings.AutoUpdate) break; // switched off in the meantime
+                    if (!Updater.InPlace) { NotifyUpdateFailed(); break; }
+                    // Noted beforehand: if the swap fails, the old version starts again and must not repeat it.
+                    // After a successful one this release is not newer any more, so the note does no harm.
+                    _settings.FailedUpdate = Updater.Checksum;
+                    SaveSettings();
+                    Updater.InstallOnExit = true;
                     Application.Exit(); // Program puts the new version in place and starts it
                     break;
                 case UpdateResult.UpToDate when asked:
@@ -75,7 +82,9 @@ sealed class Host : Form
                     Notify(Text("Can't check for updates", "Не вдалося перевірити оновлення"), Text("GitHub did not answer. Check the internet connection.", "GitHub не відповів. Перевірте з'єднання з інтернетом."));
                     break;
                 case UpdateResult.Failed:
-                    NotifyUpdateFailed();
+                    if (Updater.Checksum is { } failed) { _settings.FailedUpdate = failed; SaveSettings(); }
+                    if (asked || !_updateFailed) NotifyUpdateFailed();
+                    _updateFailed = true;
                     break;
             }
         }
