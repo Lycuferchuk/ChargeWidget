@@ -1,0 +1,32 @@
+name: Review snapshots
+on:
+  push:
+    branches: [claude/project-thread-3xvypb]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tools }
+      - uses: actions/checkout@v7
+        with: { path: before, ref: 39c33d26e59bc65256bbb899be4800624ae74d77 }
+      - uses: actions/checkout@v7
+        with: { path: after, ref: 382d11fd29ef50aa8ec4ecb61966830db547ff21 }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - name: Render
+        run: |
+          foreach ($v in 'before', 'after') {
+            Copy-Item tools/review/Preview.cs $v/App/Preview.cs -Force
+            dotnet build $v/ChargeWidget.csproj -c Release -o "$v-bin"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            $out = (New-Item -ItemType Directory "$v-out").FullName
+            $p = Start-Process "$v-bin/ChargeWidget.exe" -ArgumentList '--preview', "`"$out`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { exit 1 }
+            foreach ($f in Get-ChildItem $out) {
+              Write-Host "SNAP $v-$($f.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)))"
+            }
+          }
