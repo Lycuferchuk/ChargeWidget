@@ -7,6 +7,8 @@
     <!-- The parsers need neither Windows Forms nor Windows, so the tests also run
          on Linux: dotnet test Tests -p:EnableWindowsTargeting=true -->
     <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
+    <!-- The drawing tests need GDI+, so they are built only on Windows. -->
+    <DrawingTests Condition="'$(OS)' == 'Windows_NT'">true</DrawingTests>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
@@ -14,5 +16,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <Using Include="Xunit" />
     <ProjectReference Include="..\ChargeWidget.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DrawingTests)' == 'true'">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DrawingTests)' != 'true'">
+    <Compile Remove="StripArtTests.cs" />
   </ItemGroup>
 </Project>

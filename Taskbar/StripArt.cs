@@ -40,15 +40,7 @@ static class StripArt
         {
             g.Clear(Color.FromArgb(1, 128, 128, 128)); // fully transparent pixels would not receive the mouse
             Draw.Setup(g);
-            if (hot) // the same plate as under the neighbouring taskbar buttons
-            {
-                var plate = new RectangleF(0, 0, bmp.Width, bmp.Height);
-                Draw.Fill(g, plate, 4 * scale, theme.Light ? Color.FromArgb(pressed ? 90 : 160, 255, 255, 255) : pressed ? theme.SubtlePressed : theme.SubtleHover);
-                plate.Inflate(-.5f, -.5f);
-                using var path = Draw.Round(plate, 3.5f * scale);
-                using var pen = new Pen(theme.Divider);
-                g.DrawPath(pen, path);
-            }
+            if (hot) Plate(g, bmp.Size, scale, theme, pressed);
         }
         // The content has its own layer, so that a mark can cut into an icon without cutting the plate.
         using var layer = new Bitmap(bmp.Width, bmp.Height, PixelFormat.Format32bppPArgb);
@@ -65,6 +57,39 @@ static class StripArt
         }
         using (var g = Graphics.FromImage(bmp)) g.DrawImageUnscaled(layer, 0, 0);
         return bmp;
+    }
+
+    /// The same plate as under the neighbouring taskbar buttons.
+    static void Plate(Graphics g, Size size, float k, Theme theme, bool pressed)
+    {
+        var plate = new RectangleF(PointF.Empty, size);
+        // The dark hover is measured from the taskbar. It is a step lower than there, because
+        // the almost transparent background under the plate adds one.
+        var fill = theme.Light ? Color.FromArgb(pressed ? 90 : 160, 255, 255, 255) : pressed ? theme.SubtlePressed : Color.FromArgb(13, 255, 255, 255);
+        Draw.Fill(g, plate, 4 * k, fill);
+
+        float line = theme.Light ? 1 : Math.Max(1, (float)Math.Round(k));
+        var edge = RectangleF.Inflate(plate, -line / 2, -line / 2);
+        using var path = Draw.Round(edge, 4 * k - line / 2);
+        if (theme.Light)
+        {
+            using var outline = new Pen(theme.Divider, line);
+            g.DrawPath(outline, path);
+            return;
+        }
+        // On a dark taskbar only the top edge is lit, and the light fades out where the corners turn down.
+        var lit = Color.FromArgb(12, 255, 255, 255);
+        var unlit = Color.FromArgb(0, 255, 255, 255);
+        using var light = new LinearGradientBrush(plate, lit, unlit, LinearGradientMode.Vertical)
+        {
+            InterpolationColors = new ColorBlend
+            {
+                Colors = [lit, lit, unlit, unlit],
+                Positions = [0, line / plate.Height, 2 * line / plate.Height, 1]
+            }
+        };
+        using var pen = new Pen(light, line);
+        g.DrawPath(pen, path);
     }
 
     /// Two letters z in the upper right corner of the device icon, with the icon's lines cut away around them.
