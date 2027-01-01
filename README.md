@@ -8,7 +8,7 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 - Galaxy Buds: the level of each earbud and of the case, in the **Devices** menu.
 - Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
 - A WinUI 3 style menu on left or right click: choose devices, polling interval, notifications and start with Windows.
-- A notification when the battery is low, and one when a device on charge reaches 100%. The second needs a device that reports that it is charging: Bluetooth devices, keyboards on the Compx receiver and Logitech devices that report only a voltage do not give enough information for it.
+- A notification when the battery is low, and one when a device on charge reaches 100%. The second needs a device that reports that it is charging: most Bluetooth devices and keyboards on the Compx receiver do not give enough information for it.
 - Dark and light themes.
 
 The interface is in English and Ukrainian. It follows the language of Windows until you choose one in the menu.

@@ -5,7 +5,8 @@ namespace ChargeWidget;
 enum DeviceKind { Mouse, Keyboard, Headphones, Gamepad, Other }
 
 /// Level == null: the device is known but did not report a charge (asleep, off or unsupported).
-record Reading(string Key, string Name, DeviceKind Kind, int? Level, bool Charging, string? Note = null, EarbudLevels? Earbuds = null);
+/// Complete: the device itself says that it has finished charging. Few do; it is false for the others.
+record Reading(string Key, string Name, DeviceKind Kind, int? Level, bool Charging, string? Note = null, EarbudLevels? Earbuds = null, bool Complete = false);
 
 /// Levels of the parts of a pair of earbuds; null = unknown at the moment.
 record EarbudLevels(int? Left, int? Right, int? Case);
@@ -37,7 +38,7 @@ static class DeviceReader
     }
 
     /// What is known about devices that could not be asked this time.
-    static List<Reading> Asleep(List<Reading> last) => last.Select(r => r with { Level = null, Charging = false, Note = null }).ToList();
+    static List<Reading> Asleep(List<Reading> last) => last.Select(r => r with { Level = null, Charging = false, Complete = false, Note = null }).ToList();
 
     /// Runs one step for one device, so that its failure does not affect the others.
     public static async Task<T?> TryAsync<T>(string what, Func<Task<T?>> step)
@@ -51,7 +52,7 @@ static class DeviceReader
     public static Reading? OnceAnswered(string key, Reading? reading)
     {
         if (reading != null) return Answered[key] = reading;
-        return Answered.TryGetValue(key, out var last) ? last with { Level = null, Charging = false, Note = null } : null;
+        return Answered.TryGetValue(key, out var last) ? last with { Level = null, Charging = false, Complete = false, Note = null } : null;
     }
 
     public static DeviceKind KindFromName(string name)
