@@ -1,0 +1,48 @@
+name: Review snapshots
+on:
+  push:
+    branches: [claude/project-thread-9dc3as]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { scene: dark-uk, light: 0, language: uk }
+          - { scene: light-en, light: 1, language: en }
+          - { scene: dark-uk-both, light: 0, language: uk }
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tools }
+      - uses: actions/checkout@v7
+        with: { path: after, ref: e5c47fb6ff2d0479a5267d1f0ecef6448dda83a2 }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - name: Render
+        run: |
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          New-Item $k -Force | Out-Null
+          Set-ItemProperty $k AppsUseLightTheme ${{ matrix.light }} -Type DWord
+          Set-ItemProperty $k SystemUsesLightTheme ${{ matrix.light }} -Type DWord
+          Get-Process explorer -ErrorAction SilentlyContinue | Format-Table Id, SessionId
+          Write-Host "Session $((Get-Process -Id $PID).SessionId)"
+          Copy-Item tools/review/Preview.cs after/App/Preview.cs -Force
+          # Scripted readings instead of real devices; everything after them is the code under review.
+          $f = 'after/Devices/DeviceReader.cs'
+          $s = Get-Content $f -Raw
+          $t = $s.Replace('var limit = TimeSpan.FromSeconds(20);', "if (Preview.Script.Count > 0) return Preview.Script;`n        var limit = TimeSpan.FromSeconds(20);")
+          if ($t -eq $s) { exit 1 }
+          Set-Content $f $t
+          dotnet build after/ChargeWidget.csproj -c Release -o bin
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          '{"Language":"${{ matrix.language }}"}' | Set-Content bin/settings.json
+          $out = (New-Item -ItemType Directory 'out-${{ matrix.scene }}').FullName
+          $p = Start-Process bin/ChargeWidget.exe -ArgumentList '--preview', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(90000)) { Write-Host 'hung'; $p.Kill() }
+          foreach ($i in Get-ChildItem $out) {
+            Write-Host "SNAP ${{ matrix.scene }}-$($i.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($i.FullName)))"
+          }
