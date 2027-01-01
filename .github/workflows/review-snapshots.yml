@@ -41,7 +41,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           '{"Language":"${{ matrix.language }}"}' | Set-Content bin/settings.json
           $out = (New-Item -ItemType Directory 'out-${{ matrix.scene }}').FullName
+          powershell -ExecutionPolicy Bypass -File tools/review/quiet.ps1 $out
+          $env:PYTHONIOENCODING = 'utf-8'
           $p = Start-Process bin/ChargeWidget.exe -ArgumentList '--preview', "`"$out`"" -PassThru
+          python tools/review/dump.py
           if (-not $p.WaitForExit(90000)) { Write-Host 'hung'; $p.Kill() }
           foreach ($i in Get-ChildItem $out) {
             Write-Host "SNAP ${{ matrix.scene }}-$($i.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($i.FullName)))"
