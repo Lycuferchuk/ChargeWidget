@@ -30,7 +30,7 @@ static class Preview
             Shot("1-charging");
             Script = [Mouse(100, false), Keys(both ? 20 : 67)];
             Call("RefreshDevices");
-            for (int i = 0; i < 4; i++) { await Task.Delay(i == 0 ? 1500 : 3000); Shot("2-full-" + i); }
+            for (int i = 0; i < 9; i++) { await Task.Delay(1500); Shot("2-full-" + i); }
             await Task.Delay(4000);
             if (!both)
             {
