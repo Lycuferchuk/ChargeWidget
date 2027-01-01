@@ -18,6 +18,7 @@ sealed class Host : Form
     readonly Dictionary<string, Shown> _shown = [];
     readonly List<TrayIcon> _icons = [];
     readonly HashSet<string> _warned = [];
+    readonly FullCharge _fullCharge = new();
     HashSet<string> _asleep = [];
     readonly System.Windows.Forms.Timer _poll = new();
     readonly System.Windows.Forms.Timer _wake = new() { Interval = 5_000 };
@@ -77,6 +78,7 @@ sealed class Host : Form
             Remember(readings);
             Draw();
             WarnLow();
+            TellFull(readings);
             // The retry timer runs only while some device is asleep. The attempts start over whenever a device
             // falls asleep or wakes up, so one that stays off does not use up those of the others.
             var asleep = _shown.Where(p => NeedsRetry(p.Value)).Select(p => p.Key).ToHashSet();
@@ -201,13 +203,20 @@ sealed class Host : Form
         }
     }
 
-    /// Notifications need a tray icon; with the strip a temporary one is shown for that time.
-    async void Notify(string title, string text)
+    void TellFull(List<Reading> readings)
     {
-        if (_icons.Count > 0) { _icons[0].Notify(title, text); return; }
+        // Followed even while switched off, so that switching it on does not report an old charge.
+        var full = _fullCharge.Update(readings).Where(r => !_settings.Hidden.Contains(r.Key)).Select(r => r.Name).ToList();
+        if (_settings.NotifyFull && full.Count > 0) Notify(Text("Fully charged", "Повністю заряджено"), string.Join(", ", full.Select(name => name + ": 100%")), warning: false);
+    }
+
+    /// Notifications need a tray icon; with the strip a temporary one is shown for that time.
+    async void Notify(string title, string text, bool warning = true)
+    {
+        if (_icons.Count > 0) { _icons[0].Notify(title, text, warning); return; }
         using var icon = new TrayIcon(Handle, StableId("notify"));
         using (var bmp = TrayArt.Tray(OnTaskbar().Take(2).ToList(), SystemInformation.SmallIconSize.Width, Theme.Taskbar)) icon.Set(bmp, title);
-        icon.Notify(title, text);
+        icon.Notify(title, text, warning);
         await Task.Delay(10_000);
     }
 
@@ -256,6 +265,7 @@ sealed class Host : Form
         menu.AddSubmenu(Text("Low battery", "Низький заряд"), "\uEA8F", new[] { 0, 10, 20, 30 }.Select(n => new Choice(
             n == 0 ? Text("Don't notify", "Не сповіщати") : Text($"Notify at {n}%", $"Сповіщати на {n}%"), n == 0 ? "\uE7ED" : ((char)(0xE850 + n / 10)).ToString(), _settings.LowLevel == n,
             Change(() => { _settings.LowLevel = n; _warned.Clear(); }))));
+        menu.Add(Text("Notify when fully charged", "Сповіщати про повний заряд"), "\uEA93", Change(() => _settings.NotifyFull = !_settings.NotifyFull), _settings.NotifyFull);
         menu.AddSubmenu(Text("Appearance", "Вигляд"), "\uE790", [
             new(Text("Taskbar strip", "Смужка на панелі завдань"), "\uE90E", !_settings.Compact, Change(() => _settings.Compact = false)),
             new(Text("Tray icon", "Значок у треї"), "\uE71D", _settings.Compact, Change(() => _settings.Compact = true)),
