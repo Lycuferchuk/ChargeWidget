@@ -7,7 +7,8 @@ A Windows 11 taskbar widget that shows the battery level of your mouse, keyboard
 - A strip on the taskbar with an icon and a percentage for each connected device. Drag it along the taskbar to move it.
 - Galaxy Buds: the level of each earbud and of the case, in the **Devices** menu.
 - Status marks inside the icon: a bolt while charging, and "Zz" while the device sleeps (the last known level is shown).
-- A WinUI 3 style menu on left or right click: choose devices, polling interval, low battery notifications and start with Windows.
+- A WinUI 3 style menu on left or right click: choose devices, polling interval, notifications and start with Windows.
+- A notification when the battery is low, and one when a device on charge reaches 100%. The second needs a device that reports that it is charging: most Bluetooth devices and keyboards on the Compx receiver do not give enough information for it.
 - Dark and light themes.
 
 The interface is in English and Ukrainian. It follows the language of Windows until you choose one in the menu.
@@ -47,7 +48,7 @@ dotnet publish -c Release -o out
 
 The result is `out\ChargeWidget.exe`. Running it requires the .NET 10 Desktop Runtime. Settings are stored in `settings.json` next to the program.
 
-To run the tests of the device reply parsers:
+To run the tests:
 
 ```powershell
 dotnet test Tests
@@ -62,7 +63,7 @@ dotnet test Tests
 | `Taskbar` | The strip on the taskbar and the tray icon |
 | `Interface` | The menu, its window, colors and fonts |
 | `Assets` | The program icon and manifest |
-| `Tests` | Tests of the device reply parsers, on synthetic packets |
+| `Tests` | Tests of the device reply parsers, on synthetic packets, and of the logic around them |
 
 ## Diagnostics
 

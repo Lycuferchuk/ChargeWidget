@@ -45,7 +45,7 @@ static class Logitech
 
     static async Task<Reading?> ReadDeviceAsync(HidChannel channel, byte index, string key, string product)
     {
-        (int? Level, bool Charging)? battery = null;
+        (int? Level, bool Charging, bool Complete)? battery = null;
         if (await FeatureAsync(channel, index, UnifiedBattery) is { } unified)
             battery = ParseUnified(await CallAsync(channel, index, unified, 1));
         else if (await FeatureAsync(channel, index, LevelStatus) is { } status)
@@ -56,7 +56,7 @@ static class Logitech
 
         if (!Names.TryGetValue(key, out var name))
             Names[key] = name = await NameAsync(channel, index) ?? (product, DeviceReader.KindFromName(product));
-        return new(key, name.Name, name.Kind, b.Level, b.Charging);
+        return new(key, name.Name, name.Kind, b.Level, b.Charging, Complete: b.Complete);
     }
 
     static async Task<byte?> FeatureAsync(HidChannel channel, byte index, ushort feature) =>
@@ -108,21 +108,27 @@ static class Logitech
     internal static bool IsError(byte[] r, byte index, byte feature, byte address) =>
         r.Length == 20 && r[0] == 0x11 && r[1] == index && r[2] == 0xFF && r[3] == feature && r[4] == address;
 
-    internal static (int?, bool)? ParseUnified(byte[]? p)
+    // Each of these gives the level, whether the device is charging and whether it has finished. A finished one counts
+    // as 100%, because the level it sends then may be a little lower or missing.
+
+    internal static (int?, bool, bool)? ParseUnified(byte[]? p)
     {
         if (p == null) return null;
         // Simple devices send only a rough level: critical, low, good or full.
         int level = p[0] > 0 ? p[0] : (p[1] & 8) != 0 ? 100 : (p[1] & 4) != 0 ? 50 : (p[1] & 2) != 0 ? 20 : (p[1] & 1) != 0 ? 5 : 0;
-        return (Valid(level), p[2] is 1 or 2);
+        bool charging = p[2] is 1 or 2, complete = p[2] == 3;
+        if (p[0] == 0 && level == 100 && charging) level = 99; // "full" begins well before the end of the charge
+        return (complete ? 100 : Valid(level), charging, complete);
     }
 
-    internal static (int?, bool)? ParseLevelStatus(byte[]? p) => p == null ? null : (Valid(p[0]), p[2] is 1 or 2 or 4);
+    internal static (int?, bool, bool)? ParseLevelStatus(byte[]? p) =>
+        p == null ? null : (p[2] == 3 ? 100 : Valid(p[0]), p[2] is 1 or 2 or 4, p[2] == 3); // many send level 0 on a cable
 
-    internal static (int?, bool)? ParseVoltage(byte[]? p)
+    internal static (int?, bool, bool)? ParseVoltage(byte[]? p)
     {
         if (p == null) return null;
-        bool charging = (p[2] & 0x80) != 0 && (p[2] & 7) == 0;
-        return (charging ? null : FromMillivolts(p[0] << 8 | p[1]), charging); // the voltage is raised while charging
+        bool cable = (p[2] & 0x80) != 0, charging = cable && (p[2] & 7) == 0, complete = cable && (p[2] & 7) == 1;
+        return (complete ? 100 : charging ? null : FromMillivolts(p[0] << 8 | p[1]), charging, complete); // the voltage is raised while charging
     }
 
     /// Approximate discharge curve of a lithium cell.

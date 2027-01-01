@@ -41,10 +41,10 @@ sealed class TrayIcon(IntPtr window, ushort id) : IDisposable
         if (old != 0) DestroyIcon(old);
     }
 
-    public void Notify(string title, string text)
+    public void Notify(string title, string text, bool warning)
     {
         var d = Make(0x10);
-        d.InfoTitle = title; d.Info = text; d.InfoFlags = 2;
+        d.InfoTitle = title; d.Info = text; d.InfoFlags = warning ? 2u : 1u;
         Shell_NotifyIconW(1, ref d);
     }
 

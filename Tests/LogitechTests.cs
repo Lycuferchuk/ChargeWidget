@@ -43,48 +43,53 @@ public class LogitechTests
     // The parameters below are synthetic too: the 16 bytes that follow the header of a reply.
 
     [Theory] // level, rough level bits, status
-    [InlineData("57 04 00", 87, false)]
-    [InlineData("57 04 01", 87, true)]
-    [InlineData("57 04 02", 87, true)]
-    [InlineData("64 08 03", 100, false)] // full
-    [InlineData("00 08 00", 100, false)] // only the rough level is known
-    [InlineData("00 04 00", 50, false)]
-    [InlineData("00 02 00", 20, false)]
-    [InlineData("00 01 00", 5, false)]
-    [InlineData("00 00 00", null, false)]
-    [InlineData("65 00 00", null, false)] // 101
-    [InlineData("FF 00 01", null, true)]
-    public void Reads_the_unified_battery(string parameters, int? level, bool charging) =>
-        Assert.Equal((level, charging), Logitech.ParseUnified(Hex(parameters, 16)));
+    [InlineData("57 04 00", 87, false, false)]
+    [InlineData("57 04 01", 87, true, false)]
+    [InlineData("57 04 02", 87, true, false)]
+    [InlineData("64 08 03", 100, false, true)] // full
+    [InlineData("62 08 03", 100, false, true)]
+    [InlineData("00 08 01", 99, true, false)]  // roughly full, not finished yet
+    [InlineData("00 08 03", 100, false, true)]
+    [InlineData("00 08 00", 100, false, false)] // only the rough level is known
+    [InlineData("00 04 00", 50, false, false)]
+    [InlineData("00 02 00", 20, false, false)]
+    [InlineData("00 01 00", 5, false, false)]
+    [InlineData("00 00 00", null, false, false)]
+    [InlineData("65 00 00", null, false, false)] // 101
+    [InlineData("FF 00 01", null, true, false)]
+    public void Reads_the_unified_battery(string parameters, int? level, bool charging, bool complete) =>
+        Assert.Equal((level, charging, complete), Logitech.ParseUnified(Hex(parameters, 16)));
 
     [Theory] // level, next level, status
-    [InlineData("57 50 00", 87, false)]
-    [InlineData("57 50 01", 87, true)]
-    [InlineData("57 50 02", 87, true)]
-    [InlineData("64 50 03", 100, false)] // full
-    [InlineData("57 50 04", 87, true)]
-    [InlineData("57 50 05", 87, false)]  // wrong battery
-    [InlineData("00 00 01", null, true)] // unknown while charging
-    [InlineData("65 00 00", null, false)] // 101
-    public void Reads_the_level_status(string parameters, int? level, bool charging) =>
-        Assert.Equal((level, charging), Logitech.ParseLevelStatus(Hex(parameters, 16)));
+    [InlineData("57 50 00", 87, false, false)]
+    [InlineData("57 50 01", 87, true, false)]
+    [InlineData("57 50 02", 87, true, false)]
+    [InlineData("64 50 03", 100, false, true)] // full
+    [InlineData("00 00 03", 100, false, true)] // the level is missing on a cable
+    [InlineData("57 50 04", 87, true, false)]
+    [InlineData("57 50 05", 87, false, false)]  // wrong battery
+    [InlineData("00 00 01", null, true, false)] // unknown while charging
+    [InlineData("65 00 00", null, false, false)] // 101
+    public void Reads_the_level_status(string parameters, int? level, bool charging, bool complete) =>
+        Assert.Equal((level, charging, complete), Logitech.ParseLevelStatus(Hex(parameters, 16)));
 
     [Theory] // 2 bytes with millivolts, flags
-    [InlineData("0BB7 00", null, false)] // 2999 mV
-    [InlineData("0BB8 00", 1, false)]    // 3000
-    [InlineData("0DAC 00", 1, false)]    // 3500
-    [InlineData("0E74 00", 20, false)]   // 3700
-    [InlineData("0EA6 00", 35, false)]   // 3750, halfway between two points of the curve
-    [InlineData("0ED8 00", 50, false)]   // 3800
-    [InlineData("0F6E 00", 75, false)]   // 3950
-    [InlineData("1054 00", 100, false)]  // 4180
-    [InlineData("1194 00", 100, false)]  // 4500
-    [InlineData("1195 00", null, false)] // 4501
-    [InlineData("0ED8 80", null, true)]  // charging
-    [InlineData("1054 81", 100, false)]  // on a cable, full
-    [InlineData("0000 00", null, false)] // nothing but zeros
-    public void Reads_the_voltage(string parameters, int? level, bool charging) =>
-        Assert.Equal((level, charging), Logitech.ParseVoltage(Hex(parameters, 16)));
+    [InlineData("0BB7 00", null, false, false)] // 2999 mV
+    [InlineData("0BB8 00", 1, false, false)]    // 3000
+    [InlineData("0DAC 00", 1, false, false)]    // 3500
+    [InlineData("0E74 00", 20, false, false)]   // 3700
+    [InlineData("0EA6 00", 35, false, false)]   // 3750, halfway between two points of the curve
+    [InlineData("0ED8 00", 50, false, false)]   // 3800
+    [InlineData("0F6E 00", 75, false, false)]   // 3950
+    [InlineData("1054 00", 100, false, false)]  // 4180
+    [InlineData("1194 00", 100, false, false)]  // 4500
+    [InlineData("1195 00", null, false, false)] // 4501
+    [InlineData("0ED8 80", null, true, false)]  // charging
+    [InlineData("1054 81", 100, false, true)]   // on a cable, full
+    [InlineData("1036 81", 100, false, true)]   // 4150 mV
+    [InlineData("0000 00", null, false, false)] // nothing but zeros
+    public void Reads_the_voltage(string parameters, int? level, bool charging, bool complete) =>
+        Assert.Equal((level, charging, complete), Logitech.ParseVoltage(Hex(parameters, 16)));
 
     [Fact]
     public void No_reply_gives_nothing()

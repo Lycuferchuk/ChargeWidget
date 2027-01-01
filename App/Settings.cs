@@ -7,6 +7,7 @@ class Settings
     static readonly string File = Path.Combine(AppContext.BaseDirectory, "settings.json");
     public int PollMinutes { get; set; } = 5;
     public int LowLevel { get; set; } = 20; // 0 = no notifications
+    public bool NotifyFull { get; set; } = true;
     public bool Compact { get; set; } // false = wide strip, true = small icon among the tray icons
     public int StripOffset { get; set; }
     public Dictionary<string, SavedLevel> Last { get; set; } = []; // so a sleeping device keeps its level after a restart
